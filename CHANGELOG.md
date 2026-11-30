@@ -1,5 +1,10 @@
 # Changelog
 
+## 2.5.1 (December 2026)
+
+**Security**
+- **Only Super Admins can change device configuration.** Passing a VLAN (preview and push), rolling a change back, turning LLDP on (by hand or automatically during discovery) and allowing configuration changes are now Super Admin only. Admins and operators keep the VLAN map and link discovery (read-only); viewers keep the map. The rule is enforced in the permission check, in each API endpoint and in the push engine itself, so a custom role table cannot widen it.
+
 ## 2.5.0 (December 2026)
 
 **Added: VLANs page** (new tab)

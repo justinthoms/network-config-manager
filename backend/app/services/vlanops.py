@@ -602,8 +602,14 @@ def _parallel(jobs):
     return out
 
 
+def _require_super_admin(user):
+    if getattr(user, "role", None) != "super_admin":
+        raise PermissionError("Only a Super Admin can change device configuration")
+
+
 def run_job(db, job, user, rollback=False) -> dict:
     """Push (two phases, devices in parallel) or roll back a previewed job."""
+    _require_super_admin(user)
     from app.services.audit import record_audit
     data = json.loads(job.preview)
     results = json.loads(job.results or "{}")
@@ -669,6 +675,7 @@ def run_job(db, job, user, rollback=False) -> dict:
 
 def lldp_enable(db, user, device_ids: list[int]) -> dict:
     """Push the global LLDP command to these devices (backup before/after, in parallel)."""
+    _require_super_admin(user)
     from app.services.audit import record_audit
     devs = [d for d in db.query(Device).filter(Device.id.in_(device_ids)).all() if d.enabled and d.vendor in LLDP_ENABLE]
     jobs = [(str(d.id), _work, (d.id, LLDP_ENABLE[d.vendor], True, True)) for d in devs]

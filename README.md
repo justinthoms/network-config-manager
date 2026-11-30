@@ -1,6 +1,6 @@
 # Network Config Manager (NCM)
 
-[![Version](https://img.shields.io/badge/version-2.5.0-1f4fd8)](CHANGELOG.md)
+[![Version](https://img.shields.io/badge/version-2.5.1-1f4fd8)](CHANGELOG.md)
 [![Python](https://img.shields.io/badge/python-3.10%2B-3776ab)](#quick-start)
 [![Vendors](https://img.shields.io/badge/vendors-20-555)](#supported-vendors)
 [![License: MIT](https://img.shields.io/badge/license-MIT-green)](#license)
@@ -96,8 +96,10 @@ Run NCM as a systemd service behind HTTPS (nginx or Caddy), since it holds devic
 | Run backups, health checks, edit devices | ✓ | ✓ | ✓ | |
 | Download configs with secrets | ✓ | ✓ | ✓ | |
 | Manage users, cloud, AI, upgrades | ✓ | ✓* | | |
+| View the VLAN map, discover links (LLDP) | ✓ | ✓ | ✓ | view |
+| **Change device configuration** (pass VLANs, roll back, turn LLDP on, allow config changes) | ✓ | | | |
 
-\* Admins manage most things; only a Super Admin creates Super Admins, upgrades NCM, resets another Admin, or changes allowed commands. Roles without download permission always see configs with secrets masked.
+\* Admins manage most things; only a Super Admin creates Super Admins, upgrades NCM, resets another Admin, or changes allowed commands. Roles without download permission always see configs with secrets masked. Changing a device's configuration is reserved for Super Admins and is checked again on the server for every change.
 
 ## Upgrading
 

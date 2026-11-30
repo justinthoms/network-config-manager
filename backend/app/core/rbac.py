@@ -13,7 +13,7 @@ PERMISSIONS = {
     "users.view", "users.create", "users.edit", "users.delete",
     "audit.view", "security.view",
     "system.view", "system.update",
-    "vlan.view", "vlan.plan", "vlan.push", "vlan.manage",
+    "vlan.view", "vlan.discover", "vlan.plan", "vlan.push", "vlan.manage",
 }
 
 ROLE_PERMISSIONS = {
@@ -29,7 +29,7 @@ ROLE_PERMISSIONS = {
         "health.view", "health.run", "health.manage",
         "users.view", "users.create", "users.edit",
         "audit.view", "security.view", "system.view",
-        "vlan.view", "vlan.plan", "vlan.push",
+        "vlan.view", "vlan.discover",
     },
     "operator": {
         "dashboard.view",
@@ -40,7 +40,7 @@ ROLE_PERMISSIONS = {
         "cloud.view", "cloud.sync",
         "ai.view", "ai.run",
         "health.view", "health.run",
-        "vlan.view", "vlan.plan",
+        "vlan.view", "vlan.discover",
     },
     "viewer": {
         "dashboard.view", "devices.view", "backups.view", "backups.diff", "schedules.view",
@@ -49,5 +49,12 @@ ROLE_PERMISSIONS = {
 }
 ROLES = ROLE_PERMISSIONS
 
+# Anything that changes a device's configuration is for Super Admins only, whatever
+# the permission table says (checked again at the point of use).
+NETWORK_CHANGE = {"vlan.plan", "vlan.push", "vlan.manage"}
+
+
 def has_permission(role: str, permission: str) -> bool:
+    if permission in NETWORK_CHANGE and role != "super_admin":
+        return False
     return permission in ROLE_PERMISSIONS.get(role, set())

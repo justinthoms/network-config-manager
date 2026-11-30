@@ -3322,9 +3322,9 @@ async function loadVlans() {
   const st = S.vl.settings;
   $('vlSettings').innerHTML = `<div class="panel"><div class="panel-body" style="display:flex;gap:18px;align-items:center;flex-wrap:wrap">
       <div style="flex:1;min-width:260px"><b>Links</b> <span class="muted">${st.links.count ? `${st.links.count} links found by LLDP/CDP, ${esc(ago(st.links.at))}` : 'not discovered yet. Discover them to see the map and use Automatic mode.'}</span></div>
-      ${can('vlan.plan') ? `<button class="btn btn-sm" onclick="vlDiscover(this)">${ico('refresh')}Discover links (LLDP/CDP)</button>` : ''}
+      ${can('vlan.discover') ? `<button class="btn btn-sm" onclick="vlDiscover(this)">${ico('refresh')}Discover links (LLDP/CDP)</button>` : ''}
       ${can('vlan.manage') ? `<label class="switch"><input type="checkbox" ${st.write_enabled ? 'checked' : ''} onchange="vlWrite(this.checked)"><span class="track"></span>Allow NCM to change device configuration</label>`
-        : `<span class="pill ${st.write_enabled ? 'ok' : 'plain'}">${st.write_enabled ? 'Configuration changes allowed' : 'Configuration changes off'}</span>`}
+        : `<span class="pill ${st.write_enabled ? 'ok' : 'plain'}">${st.write_enabled ? 'Configuration changes allowed' : 'Configuration changes off'}</span> <span class="muted" style="font-size:.84rem">Only Super Admins can change device configuration.</span>`}
     </div>
     ${can('vlan.manage') ? `<div class="panel-body" style="border-top:1px solid var(--line);padding-top:12px;padding-bottom:12px">
       <label class="switch"><input type="checkbox" ${st.lldp_auto ? 'checked' : ''} onchange="vlLldpAuto(this.checked)"><span class="track"></span>Turn LLDP on automatically during discovery</label>
@@ -3334,7 +3334,7 @@ async function loadVlans() {
       <div style="margin:10px 0;display:grid;gap:6px">${st.lldp_off.map(x => `<div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><label class="check"><input type="checkbox" class="vl-lldp" value="${x.id}" checked>${vendorBadge(x)}<b>${esc(x.hostname)}</b></label>
         <span class="muted" style="font-size:.84rem">${esc(x.reason)}</span><code class="mono" style="font-size:.8rem;background:var(--surface);border-radius:6px;padding:2px 8px">${esc(x.commands.join('; ') || 'not supported')}</code></div>`).join('')}</div>
       ${can('vlan.push') && st.write_enabled ? `<div style="display:flex;gap:10px;align-items:end;flex-wrap:wrap"><label class="f" style="width:200px">Type LLDP to confirm<input class="input mono" id="vlLldpConfirm" autocomplete="off"></label><button class="btn btn-primary" onclick="vlLldpOn(this)">Turn LLDP on</button></div>`
-        : '<span class="muted">An admin can turn LLDP on here once configuration changes are allowed.</span>'}
+        : '<span class="muted">Only a Super Admin can turn LLDP on, once configuration changes are allowed.</span>'}
     </div></div>` : ''}</div>`;
   renderVlanTab();
 }
@@ -3520,7 +3520,7 @@ function renderVlPreview() {
           <details style="margin-top:8px"><summary style="cursor:pointer;font-size:.84rem;color:var(--muted)">Rollback commands</summary><pre>${esc(d.rollback.join('\n'))}</pre></details>` : '<p class="muted" style="margin-top:8px">Nothing to change</p>'}
       </div>`).join('')}</div></div>
     <div class="panel-body" style="border-top:1px solid var(--line);display:flex;gap:12px;align-items:end;flex-wrap:wrap">
-      ${!can('vlan.push') ? '<span class="muted">An admin pushes VLAN changes.</span>' : !S.vl.settings.write_enabled ? '<span class="muted">Configuration changes are off. A Super Admin can turn them on at the top of this page.</span>' :
+      ${!can('vlan.push') ? '<span class="muted">Only a Super Admin can push VLAN changes.</span>' : !S.vl.settings.write_enabled ? '<span class="muted">Configuration changes are off. A Super Admin can turn them on at the top of this page.</span>' :
         `<label class="f" style="width:240px">Type ${j.vlan} to confirm<input class="input mono" id="vpConfirm" autocomplete="off"></label>
          <button class="btn btn-primary" ${canPush ? '' : 'disabled'} onclick="vlPush(this)">Push to ${j.changes} device${j.changes === 1 ? '' : 's'}</button>
          <span class="muted" style="font-size:.84rem">Each device is backed up first and again after the change.</span>`}
