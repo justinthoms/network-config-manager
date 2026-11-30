@@ -160,3 +160,44 @@ def test_vtp_client_and_mst_mismatch():
     assert stp_facts("ios", "vtp mode client\n")["vtp"] == "client"
     f = stp_facts("ios", "spanning-tree mode mst\nspanning-tree mst configuration\n instance 1 vlan 300-310\n")
     assert f["mst"] and f["mst_map"][300] == 1
+
+
+def test_lldp_state_per_vendor():
+    from app.services.vlanops import lldp_state
+    assert lldp_state("cisco", "hostname a\n")[0] is False
+    assert lldp_state("cisco", "hostname a\nlldp run\n")[0] is True
+    assert lldp_state("cisco_nxos", "feature lldp\n", ["% Invalid command at '^' marker."])[0] is False
+    assert lldp_state("huawei", "sysname x\nundo lldp enable\n")[0] is False
+    assert lldp_state("juniper", "set system host-name x\n")[0] is False
+    assert lldp_state("arista", "hostname x\n")[0] is True
+    assert lldp_state("cisco", "lldp run\n", ["% LLDP is not enabled"])[0] is False
+
+
+def test_lldp_enable_manual_and_automatic(client, super_admin, lab, monkeypatch, db):
+    from app.models.backup import Backup
+    sent = []
+    monkeypatch.setattr(vlanops, "_send", lambda d, c: (sent.append((d.hostname, list(c))), "ok")[1])
+
+    def fake_backup(device, s):
+        b = Backup(device_id=device.id, status="SUCCESS"); s.add(b); s.commit()
+        f = Path(settings.backup_root) / f"lldp-{device.id}-{b.id}.conf"; f.write_text("lldp run\n" + (CISCO if device.vendor == "cisco" else HUAWEI))
+        b.file_path = str(f); s.commit(); return {"success": True, "backup_id": b.id}
+    monkeypatch.setattr("app.services.backup.run_backup", fake_backup)
+    monkeypatch.setattr(vlanops, "rediscover_later", lambda seconds=40: None)
+    # discovery sees LLDP off on the Cisco (no 'lldp run' in its backup)
+    monkeypatch.setattr("app.services.network.run_show_commands",
+                        lambda d, cmds: {"results": [{"command": c, "output": "% LLDP is not enabled" if d.vendor == "cisco" else "", "ok": True} for c in cmds]})
+    r = client.post("/api/vlans/discover", headers=super_admin).json()
+    assert [x["hostname"] for x in r["lldp_off"]] == ["CORE-1"] and r["lldp_enabled"] is None   # auto is off
+    assert client.post("/api/vlans/lldp/enable", headers=super_admin, json={"device_ids": [lab["CORE-1"]], "confirm": "LLDP"}).status_code == 403
+    client.put("/api/vlans/settings", headers=super_admin, json={"write_enabled": True})
+    assert client.post("/api/vlans/lldp/enable", headers=super_admin, json={"device_ids": [lab["CORE-1"]], "confirm": "no"}).status_code == 400
+    r = client.post("/api/vlans/lldp/enable", headers=super_admin, json={"device_ids": [lab["CORE-1"]], "confirm": "LLDP"}).json()
+    assert r["ok"] == 1 and sent[-1] == ("CORE-1", ["lldp run"])
+    assert client.get("/api/vlans/settings", headers=super_admin).json()["lldp_off"] == []
+    # automatic: turned on during discovery
+    sent.clear()
+    client.put("/api/vlans/settings", headers=super_admin, json={"lldp_auto": True})
+    r = client.post("/api/vlans/discover", headers=super_admin).json()
+    assert r["lldp_enabled"]["ok"] == 1 and sent == [("CORE-1", ["lldp run"])]
+    client.put("/api/vlans/settings", headers=super_admin, json={"lldp_auto": False})

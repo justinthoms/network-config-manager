@@ -18,7 +18,13 @@ router = APIRouter()
 
 
 class SettingsIn(BaseModel):
-    write_enabled: bool
+    write_enabled: bool | None = None
+    lldp_auto: bool | None = None
+
+
+class LldpIn(BaseModel):
+    device_ids: list[int] = Field(min_length=1, max_length=1000)
+    confirm: str = ""
 
 
 class PathIn(BaseModel):
@@ -58,14 +64,20 @@ def _job_out(j: VlanJob, full=True):
 @router.get("/settings")
 def get_settings(db: Session = Depends(get_db), user=Depends(require_permission("vlan.view"))):
     return {"write_enabled": vlanops.write_enabled(db), "providers": sorted(vlanops.PROVISION),
+            "lldp_auto": store.get(db, vlanops.K_LLDP_AUTO, "0") == "1",
+            "lldp_off": vlanops.links(db).get("lldp_off", []),
             "links": {k: v for k, v in vlanops.links(db).items() if k != "links"} | {"count": len(vlanops.links(db).get("links", []))}}
 
 
 @router.put("/settings")
 def put_settings(data: SettingsIn, db: Session = Depends(get_db), user=Depends(require_permission("vlan.manage"))):
-    store.set(db, vlanops.K_WRITE, "1" if data.write_enabled else "0")
-    record_audit(db, user, "CONFIG_WRITE_SETTING", "system", "vlan", details=f"write_enabled={data.write_enabled}")
-    return {"write_enabled": data.write_enabled}
+    if data.write_enabled is not None:
+        store.set(db, vlanops.K_WRITE, "1" if data.write_enabled else "0")
+    if data.lldp_auto is not None:
+        store.set(db, vlanops.K_LLDP_AUTO, "1" if data.lldp_auto else "0")
+    record_audit(db, user, "CONFIG_WRITE_SETTING", "system", "vlan",
+                 details=f"write_enabled={data.write_enabled};lldp_auto={data.lldp_auto}")
+    return {"write_enabled": vlanops.write_enabled(db), "lldp_auto": store.get(db, vlanops.K_LLDP_AUTO, "0") == "1"}
 
 
 @router.get("/inventory")
@@ -87,9 +99,28 @@ def vlan_map(vid: int, db: Session = Depends(get_db), user=Depends(require_permi
 
 @router.post("/discover")
 def discover(db: Session = Depends(get_db), user=Depends(require_permission("vlan.plan"))):
+    from app.core.rbac import has_permission
     data = vlanops.discover(db, user)
     record_audit(db, user, "VLAN_DISCOVER", "system", "lldp", details=f"links={len(data['links'])}")
-    return {k: v for k, v in data.items() if k != "links"} | {"count": len(data["links"])}
+    auto = None
+    if (data.get("lldp_off") and store.get(db, vlanops.K_LLDP_AUTO, "0") == "1" and vlanops.write_enabled(db)
+            and has_permission(user.role, "vlan.push")):
+        auto = vlanops.lldp_enable(db, user, [x["id"] for x in data["lldp_off"]])
+        if auto["ok"]:
+            vlanops.rediscover_later()
+    return {k: v for k, v in data.items() if k != "links"} | {"count": len(data["links"]), "lldp_enabled": auto}
+
+
+@router.post("/lldp/enable")
+def lldp_enable(data: LldpIn, db: Session = Depends(get_db), user=Depends(require_permission("vlan.push"))):
+    if not vlanops.write_enabled(db):
+        raise HTTPException(403, "Configuration changes are turned off. A Super Admin can turn them on in VLANs.")
+    if data.confirm.strip().upper() != "LLDP":
+        raise HTTPException(400, "Type LLDP to confirm")
+    r = vlanops.lldp_enable(db, user, data.device_ids)
+    if r["ok"]:
+        vlanops.rediscover_later()
+    return r
 
 
 @router.get("/links")

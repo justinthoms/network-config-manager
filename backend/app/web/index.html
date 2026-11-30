@@ -3325,7 +3325,17 @@ async function loadVlans() {
       ${can('vlan.plan') ? `<button class="btn btn-sm" onclick="vlDiscover(this)">${ico('refresh')}Discover links (LLDP/CDP)</button>` : ''}
       ${can('vlan.manage') ? `<label class="switch"><input type="checkbox" ${st.write_enabled ? 'checked' : ''} onchange="vlWrite(this.checked)"><span class="track"></span>Allow NCM to change device configuration</label>`
         : `<span class="pill ${st.write_enabled ? 'ok' : 'plain'}">${st.write_enabled ? 'Configuration changes allowed' : 'Configuration changes off'}</span>`}
-    </div></div>`;
+    </div>
+    ${can('vlan.manage') ? `<div class="panel-body" style="border-top:1px solid var(--line);padding-top:12px;padding-bottom:12px">
+      <label class="switch"><input type="checkbox" ${st.lldp_auto ? 'checked' : ''} onchange="vlLldpAuto(this.checked)"><span class="track"></span>Turn LLDP on automatically during discovery</label>
+      <span class="muted" style="font-size:.84rem;margin-left:10px">Where LLDP is off, NCM sends the vendor's global LLDP command (backup before and after), then discovers again after 40 seconds. Needs configuration changes allowed.</span></div>` : ''}
+    ${st.lldp_off?.length ? `<div class="panel-body" style="border-top:1px solid var(--line)"><div class="alert" style="background:var(--act-soft);border-color:transparent;color:var(--text)">
+      <b>LLDP is off on ${st.lldp_off.length} device${st.lldp_off.length > 1 ? 's' : ''}</b>, so NCM cannot see their links.
+      <div style="margin:10px 0;display:grid;gap:6px">${st.lldp_off.map(x => `<div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><label class="check"><input type="checkbox" class="vl-lldp" value="${x.id}" checked>${vendorBadge(x)}<b>${esc(x.hostname)}</b></label>
+        <span class="muted" style="font-size:.84rem">${esc(x.reason)}</span><code class="mono" style="font-size:.8rem;background:var(--surface);border-radius:6px;padding:2px 8px">${esc(x.commands.join('; ') || 'not supported')}</code></div>`).join('')}</div>
+      ${can('vlan.push') && st.write_enabled ? `<div style="display:flex;gap:10px;align-items:end;flex-wrap:wrap"><label class="f" style="width:200px">Type LLDP to confirm<input class="input mono" id="vlLldpConfirm" autocomplete="off"></label><button class="btn btn-primary" onclick="vlLldpOn(this)">Turn LLDP on</button></div>`
+        : '<span class="muted">An admin can turn LLDP on here once configuration changes are allowed.</span>'}
+    </div></div>` : ''}</div>`;
   renderVlanTab();
 }
 async function vlWrite(on) {
@@ -3333,10 +3343,27 @@ async function vlWrite(on) {
   try { await apiJSON('/api/vlans/settings', { method:'PUT', body: JSON.stringify({ write_enabled: on }) }); toast(on ? 'Configuration changes allowed' : 'Configuration changes turned off'); loadVlans(); }
   catch (e) { toast(e.message, 'err'); }
 }
+async function vlLldpAuto(on) {
+  try { await apiJSON('/api/vlans/settings', { method:'PUT', body: JSON.stringify({ lldp_auto: on }) }); toast(on ? 'LLDP will be turned on automatically during discovery' : 'Automatic LLDP turned off'); loadVlans(); }
+  catch (e) { toast(e.message, 'err'); }
+}
+async function vlLldpOn(btn) {
+  const ids = [...document.querySelectorAll('.vl-lldp:checked')].map(x => +x.value);
+  if (!ids.length) return toast('Tick at least one device', 'info');
+  await busy(btn, async () => {
+    try { const r = await apiJSON('/api/vlans/lldp/enable', { method:'POST', body: JSON.stringify({ device_ids: ids, confirm: $('vlLldpConfirm').value }) });
+      toast(`LLDP on for ${r.ok} device${r.ok === 1 ? '' : 's'}${r.failed ? `, ${r.failed} failed` : ''}. NCM discovers links again in 40 seconds.`, r.failed ? 'err' : 'ok');
+      setTimeout(() => { if (S.page === 'vlans') loadVlans(); }, 45000); loadVlans(); }
+    catch (e) { toast(e.message, 'err'); }
+  });
+}
 async function vlDiscover(btn) {
   await busy(btn, async () => {
     try { const r = await apiJSON('/api/vlans/discover', { method:'POST' });
-      toast(`${r.count} links found${r.errors?.length ? `, ${r.errors.length} devices did not answer` : ''}`, r.errors?.length ? 'info' : 'ok'); loadVlans(); }
+      const lo = r.lldp_off?.length || 0, au = r.lldp_enabled;
+      toast(`${r.count} links found${r.errors?.length ? `, ${r.errors.length} devices did not answer` : ''}${au ? `. LLDP turned on for ${au.ok}, discovering again in 40 s` : lo ? `. LLDP is off on ${lo}` : ''}`, r.errors?.length || (lo && !au) ? 'info' : 'ok');
+      if (au?.ok) setTimeout(() => { if (S.page === 'vlans') loadVlans(); }, 45000);
+      loadVlans(); }
     catch (e) { toast(e.message, 'err'); }
   });
 }

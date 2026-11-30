@@ -48,3 +48,9 @@ backend/.startup.lock
 backend/.upgrade/
 *.ncm-new
 *.ncm-old
+
+# SQLite WAL files
+*.db-shm
+*.db-wal
+*.sqlite-shm
+*.sqlite-wal

@@ -32,6 +32,44 @@ logger = logging.getLogger("ncm.vlans")
 
 K_WRITE = "config.write_enabled"
 K_LINKS = "vlan.links"
+K_LLDP_AUTO = "vlan.lldp_auto"
+
+# Global "LLDP on" command per vendor (config mode). Pushed only with configuration changes allowed.
+LLDP_ENABLE = {
+    "cisco": ["lldp run"], "cisco_nxos": ["feature lldp"], "arista": ["lldp run"], "ruijie": ["lldp enable"],
+    "huawei": ["lldp enable"], "h3c": ["lldp global enable"], "juniper": ["set protocols lldp interface all"],
+    "aruba_cx": ["lldp"], "hp_procurve": ["lldp run"], "dell_os10": ["lldp enable"],
+}
+_LLDP_OFF_OUT = re.compile(r"LLDP is not enabled|LLDP is disabled|LLDP is not running|lldp not running|"
+                           r"Global status of LLDP\s*:\s*Disable|LLDP.*has not been enabled|Error: LLDP is disabled", re.I)
+
+
+def lldp_state(vendor: str, config: str | None, outputs: list[str] | None = None) -> tuple[bool | None, str]:
+    """(on?, reason). None when NCM cannot tell."""
+    v, cfg = (vendor or "").lower(), config or ""
+    for o in outputs or []:
+        if _LLDP_OFF_OUT.search(o or ""):
+            return False, "the device says LLDP is off"
+        if v == "cisco_nxos" and re.search(r"% Invalid command", o or ""):
+            return False, "'feature lldp' is not enabled"
+    has = lambda pat: re.search(pat, cfg, re.M | re.I) is not None
+    if not cfg:
+        return None, "no backup"
+    rules = {
+        "cisco": (lambda: has(r"^lldp run"), "'lldp run' is not in the configuration (IOS default is off)"),
+        "cisco_nxos": (lambda: has(r"^feature lldp"), "'feature lldp' is not in the configuration"),
+        "arista": (lambda: not has(r"^no lldp run"), "'no lldp run' is configured"),
+        "ruijie": (lambda: not has(r"^no lldp enable"), "'no lldp enable' is configured"),
+        "huawei": (lambda: not has(r"^undo lldp enable"), "'undo lldp enable' is configured"),
+        "h3c": (lambda: not has(r"^undo lldp global enable"), "'undo lldp global enable' is configured"),
+        "juniper": (lambda: has(r"^set protocols lldp"), "no 'protocols lldp' in the configuration"),
+        "aruba_cx": (lambda: not has(r"^no lldp\s*$"), "'no lldp' is configured"),
+        "hp_procurve": (lambda: not has(r"^no lldp run"), "'no lldp run' is configured"),
+    }
+    if v not in rules:
+        return None, "unknown for this vendor"
+    fn, why = rules[v]
+    return (True, "") if fn() else (False, why)
 PROVISION = {"cisco", "cisco_nxos", "arista", "ruijie", "huawei", "h3c", "juniper", "aruba_cx", "hp_procurve"}
 NAME_RE = re.compile(r"^[A-Za-z0-9_.\-]{1,32}$")
 
@@ -166,7 +204,7 @@ def discover(db, user=None):
     from app.services.network import run_show_commands
     devs = [d for d in db.query(Device).filter(Device.enabled.is_(True)).all() if d.vendor in DIALECT]
     by_name = {_norm_host(d.hostname): d for d in db.query(Device).all()}
-    pairs, unmatched, errors = {}, 0, []
+    pairs, unmatched, errors, lldp_off = {}, 0, [], []
     for d in devs:
         cmds = LLDP_COMMANDS.get(DIALECT[d.vendor], [])
         if d.vendor not in ("cisco", "ruijie"):
@@ -177,6 +215,11 @@ def discover(db, user=None):
             errors.append({"device": d.hostname, "error": f"{type(exc).__name__}: {exc}"[:200]})
             continue
         outs = [r["output"] for r in res.get("results", []) if r.get("ok")]
+        raw = [r.get("output") or r.get("error") or "" for r in res.get("results", [])]
+        on, why = lldp_state(d.vendor, _read(_latest(db, d.id)), raw)
+        if on is False:
+            lldp_off.append({"id": d.id, "hostname": d.hostname, "vendor": d.vendor, "reason": why,
+                             "commands": LLDP_ENABLE.get(d.vendor, [])})
         for n in parse_neighbors(d.vendor, outs):
             peer = by_name.get(_norm_host(n["remote_name"]))
             if not peer or peer.id == d.id:
@@ -189,7 +232,8 @@ def discover(db, user=None):
             key = (a.id, port_key(a_port), b.id, port_key(b_port))
             pairs.setdefault(key, {"a": a.id, "a_name": a.hostname, "a_port": a_port,
                                    "b": b.id, "b_name": b.hostname, "b_port": b_port})
-    data = {"at": utcnow().isoformat(), "links": list(pairs.values()), "unmatched": unmatched, "errors": errors}
+    data = {"at": utcnow().isoformat(), "links": list(pairs.values()), "unmatched": unmatched, "errors": errors,
+            "lldp_off": lldp_off}
     store.set_json(db, K_LINKS, data)
     return data
 
@@ -619,3 +663,44 @@ def run_job(db, job, user, rollback=False) -> dict:
     job.results = json.dumps(results)
     db.commit()
     return results
+
+
+# ───────────────────────── turn LLDP on ─────────────────────────
+
+def lldp_enable(db, user, device_ids: list[int]) -> dict:
+    """Push the global LLDP command to these devices (backup before/after, in parallel)."""
+    from app.services.audit import record_audit
+    devs = [d for d in db.query(Device).filter(Device.id.in_(device_ids)).all() if d.enabled and d.vendor in LLDP_ENABLE]
+    jobs = [(str(d.id), _work, (d.id, LLDP_ENABLE[d.vendor], True, True)) for d in devs]
+    res = _parallel(jobs)
+    out = []
+    for d in devs:
+        r = res.get(str(d.id), {})
+        record_audit(db, user, "LLDP_ENABLE", "device", d.id, status="SUCCESS" if r.get("status") == "ok" else "FAILED",
+                     details="; ".join(LLDP_ENABLE[d.vendor]))
+        out.append({"id": d.id, "hostname": d.hostname, "status": r.get("status"), "error": r.get("error"),
+                    "backup_before": r.get("backup_before"), "backup_after": r.get("backup_after")})
+    # forget the "off" marks for the devices that are on now
+    data = links(db)
+    done = {o["id"] for o in out if o["status"] == "ok"}
+    data["lldp_off"] = [x for x in data.get("lldp_off", []) if x["id"] not in done]
+    store.set_json(db, K_LINKS, data)
+    return {"results": out, "ok": len(done), "failed": len(out) - len(done)}
+
+
+def rediscover_later(seconds: int = 40):
+    """LLDP needs one or two hello intervals before neighbours show: discover again in the background."""
+    import threading
+    import time
+
+    def job():
+        time.sleep(seconds)
+        from app.core.database import SessionLocal
+        s = SessionLocal()
+        try:
+            discover(s)
+        except Exception:
+            logger.exception("Background LLDP rediscovery failed")
+        finally:
+            s.close()
+    threading.Thread(target=job, name="ncm-rediscover", daemon=True).start()
