@@ -28,9 +28,13 @@ def _check_vendor(vendor: str):
         raise HTTPException(400, f"Unsupported vendor. Choose one of: {', '.join(sorted(SUPPORTED))}")
 
 
-def _check_protocol(protocol: str):
+def _check_protocol(protocol: str, vendor: str | None = None):
     if (protocol or "ssh").lower() not in ("ssh", "telnet"):
         raise HTTPException(400, "Protocol must be ssh or telnet")
+    from app.services import vendors
+    spec = vendors.get(vendor)
+    if (protocol or "ssh").lower() == "telnet" and spec is not None and not spec.telnet:
+        raise HTTPException(400, f"{spec.label} does not support Telnet in NCM. Use SSH.")
 
 
 @router.post("/", response_model=DeviceOut)
@@ -39,7 +43,7 @@ def create_device(data: DeviceCreate, db: Session = Depends(get_db),
     _check_vendor(data.vendor)
     if db.query(Device).filter(Device.hostname == data.hostname).first():
         raise HTTPException(409, "Hostname already exists")
-    _check_protocol(data.protocol)
+    _check_protocol(data.protocol, data.vendor)
     device = Device(hostname=data.hostname, management_ip=data.management_ip, vendor=data.vendor.lower(),
         model=data.model, username=data.username, password_encrypted=encrypt_secret(data.password),
         ssh_port=data.ssh_port, protocol=(data.protocol or "ssh").lower(), site=data.site)
@@ -66,7 +70,9 @@ def update_device(device_id: int, data: DeviceUpdate, db: Session = Depends(get_
     if data.vendor is not None:
         _check_vendor(data.vendor); device.vendor = data.vendor.lower()
     if data.protocol is not None:
-        _check_protocol(data.protocol); device.protocol = data.protocol.lower()
+        device.protocol = data.protocol.lower()
+    if data.protocol is not None or data.vendor is not None:
+        _check_protocol(device.protocol, device.vendor)
     if data.model is not None: device.model = data.model
     if data.username is not None: device.username = data.username
     if data.password: device.password_encrypted = encrypt_secret(data.password)

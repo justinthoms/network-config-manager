@@ -259,7 +259,7 @@ def tool_run_show_command(ctx: Ctx, device: str, command: str):
 
 TOOLS = {
     "list_devices": (tool_list_devices, "List devices in NCM with vendor, model, site and last backup time.",
-                     {"site": ("STRING", "optional site filter"), "vendor": ("STRING", "optional: huawei, juniper or arista")}, []),
+                     {"site": ("STRING", "optional site filter"), "vendor": ("STRING", "optional vendor key, e.g. cisco, huawei, juniper, arista, mikrotik, fortinet")}, []),
     "backup_status": (tool_backup_status, "Backup health: last attempt, status, error and last successful backup, for one device or all.",
                       {"device": ("STRING", "optional hostname")}, []),
     "recent_changes": (tool_recent_changes, "Configuration changes found between consecutive backups in the last N days, with diff lines. "

@@ -28,6 +28,7 @@ from datetime import datetime, timedelta
 from app.services import settings_store as store
 from app.core.timeutil import utcnow
 
+from app.services.vendors import label as _vendor_label  # noqa: E402
 logger = logging.getLogger("ncm.health")
 
 LEVELS = ["emergency", "alert", "critical", "error", "warning", "notice", "info", "debug"]
@@ -73,6 +74,11 @@ DEFAULT_COMMANDS = {
         "show logging",
     ],
 }
+
+from app.services import vendors as _vendors  # noqa: E402
+for _key, _spec in _vendors.VENDORS.items():
+    if _key not in DEFAULT_COMMANDS and _spec.health:
+        DEFAULT_COMMANDS[_key] = list(_spec.health)
 
 K_SCHED = "health.schedule_enabled"
 K_INTERVAL = "health.interval_minutes"
@@ -254,6 +260,15 @@ def _role(cmd: str) -> set[str]:
         roles.add("alarms")
     if re.search(r"\bdevice\b|\bfan\b|\bpower\b|temperature|environment", c):
         roles.add("env")
+    # vendors from the registry (2.4)
+    if re.search(r"resource|performance status|cpu-monitoring|\bprocessor\b|\bcpu usage\b", c):
+        roles |= {"cpu", "memory"}
+    if re.search(r"resource print|routerboard|system status|system info\b|^show (system|switch)$|system uptime", c):
+        roles |= {"version", "uptime"}
+    if re.search(r"\bfans\b|environmentals|\bchassis\b|system health|power-supply", c):
+        roles.add("env")
+    if re.search(r"\bports?\b(?![-])", c) and not re.search(r"vlan|security|channel", c):
+        roles.add("interfaces")
     return roles
 
 
@@ -266,7 +281,27 @@ def _cpu(vendor, text):
         if idle is None:
             idle = _num(r"%?Cpu\(s\):.*?(\d+(?:\.\d+)?)\s*id\b", text)        # EOS top
         v = None if idle is None else 100 - idle
+    if v is None:
+        v = (_num(r"cpu-load:\s*(\d+(?:\.\d+)?)%", text)                                  # MikroTik
+             or _num(r"CPU utilization for one minute:\s*(\d+(?:\.\d+)?)%", text)          # IOS-XR
+             or _num(r"CPU utilization for 5 seconds\s*=\s*(\d+(?:\.\d+)?)%", text)       # ASA
+             or _num(r"CPU utilization in five seconds:\s*(\d+(?:\.\d+)?)%", text)         # Ruijie
+             or _num(r"(\d+(?:\.\d+)?)%\s+in last 5 seconds", text)                       # Comware
+             or _num(r"^\s*(\d+)\s+percent busy", text)                                    # ProCurve
+             or _num(r"CPU\s+usage\s*\(%\)\s*:?\s*(\d+(?:\.\d+)?)", text))              # Aruba CX
+    if v is None:
+        idle = (_num(r"CPU states\s*:.*?(\d+(?:\.\d+)?)%\s*idle", text)                    # NX-OS
+                or _num(r"CPU states:.*?(\d+(?:\.\d+)?)%\s+idle", text)                    # FortiOS
+                or _num(r"^\s*Idle\s+.*?(\d+(?:\.\d+)?)%\s*$", text))                     # Nokia SR OS
+        v = None if idle is None else 100 - idle
     return None if v is None else int(round(v))
+
+
+_UNITS = {"k": 1 / 1024, "kb": 1 / 1024, "kib": 1 / 1024, "m": 1, "mb": 1, "mib": 1, "g": 1024, "gb": 1024, "gib": 1024}
+
+
+def _mb(value: str, unit: str) -> float:
+    return float(value.replace(",", "")) * _UNITS.get((unit or "m").lower(), 1)
 
 
 def _memory(vendor, text):
@@ -282,19 +317,60 @@ def _memory(vendor, text):
         m = re.search(r"(?:Processor Pool\s+)?Total:\s*(\d+)[,\s]+Used:\s*(\d+)", text or "")
         if m and int(m.group(1)):
             v = int(m.group(2)) * 100 / int(m.group(1))
-    return None if v is None else int(round(v))
+    if v is None:                                     # percentages printed directly
+        v = (_num(r"Memory:.*?\((\d+(?:\.\d+)?)%\)", text)                       # FortiOS
+             or _num(r"Used memory:.*\(\s*(\d+(?:\.\d+)?)%\s*\)", text)            # ASA
+             or _num(r"Memory\s+usage\s*\(%\)\s*:?\s*(\d+(?:\.\d+)?)", text)          # Aruba CX
+             or _num(r"[Uu]sed [Rr]ate\s*:?\s*(\d+(?:\.\d+)?)\s*%", text)            # Ruijie / Comware
+             or _num(r"^\s*Used:.*\((\d+(?:\.\d+)?)%\)", text))                     # VyOS
+    if v is None:                                     # total / used or total / free pairs
+        pairs = [
+            (r"total-memory:\s*([\d.]+)\s*([KMG]i?B)", r"free-memory:\s*([\d.]+)\s*([KMG]i?B)", "free"),   # MikroTik
+            (r"Memory usage:\s*(\d+)(K) total", r"Memory usage:\s*\d+K total,\s*(\d+)(K) used", "used"),   # NX-OS
+            (r"Physical Memory:\s*([\d.]+)\s*([MG]) total", r"Physical Memory:.*?\(([\d.]+)\s*([MG]) available\)", "free"),  # IOS-XR
+            (r"Mem\s*:\s*([\d.]+)\s+total()", r"Mem\s*:\s*[\d.]+\s+total,\s*[\d.]+\s+free,\s*([\d.]+)\s+used()", "used"),  # PAN-OS top
+            (r"^Mem:\s+(\d+)()", r"^Mem:\s+\d+\s+(\d+)()", "used"),                                            # Comware
+            (r"Total DRAM \(KB\):\s*(\d+)()", r"Free\s*\(KB\):\s*(\d+)()", "free"),                            # EXOS
+            (r"^\s*Total\s*:\s*([\d,]+)()", r"^\s*Free\s*:\s*([\d,]+)()", "free"),                               # ProCurve
+            (r"^\s*Total:\s*(\d+)()", r"^\s*Used:\s*(\d+)()", "used"),                                          # EdgeOS
+        ]
+        for rt, rx, kind in pairs:
+            mt = re.search(rt, text or "", re.I | re.M)
+            mx = re.search(rx, text or "", re.I | re.M)
+            if mt and mx:
+                total, other = _mb(mt.group(1), mt.group(2)), _mb(mx.group(1), mx.group(2))
+                if total:
+                    v = (total - other if kind == "free" else other) * 100 / total
+                    break
+    return None if v is None or v < 0 or v > 100 else int(round(v))
 
 
 def _facts(vendor, text, facts):
     facts.setdefault("version", _str(r"VRP \(R\) software,\s*Version\s+([^\n]+)", text)
                      or _str(r"^Junos:\s*(\S+)", text) or _str(r"JUNOS [^\n]*?\[([^\]]+)\]", text)
                      or _str(r"Cisco IOS[^\n]*?Version\s+([^\s,]+)", text)
-                     or _str(r"Software image version:\s*(\S+)", text))
+                     or _str(r"Software image version:\s*(\S+)", text)
+                     or _str(r"NXOS:\s*version\s+(\S+)", text) or _str(r"IOS XR Software, Version\s+(\S+)", text)
+                     or _str(r"Appliance Software Version\s+(\S+)", text)
+                     or _str(r"^Version:\s*Forti\S+\s+(v[\d.]+[^\s,]*)", text)              # FortiOS
+                     or _str(r"^\s*(?-i:version):\s*(\S+(?: \(\w+\))?)", text)             # MikroTik
+                     or _str(r"^\s*sw-version:\s*(\S+)", text)                                # PAN-OS
+                     or _str(r"Comware Software, Version\s+([^\n]+)", text)
+                     or _str(r"Software revision\s*:\s*(\S+)", text) or _str(r"^\s*Version\s*:\s*(\S+)", text)
+                     or _str(r"^Version:\s*(?:VyOS\s+)?(v?\d\S*)", text) or _str(r"(TiMOS-\S+)", text)
+                     or _str(r"OS Version:\s*(\S+)", text) or _str(r"(?:ExtremeXOS|Switch Engine) version\s+(\S+)", text)
+                     or _str(r"ZXROS Version\s+(\S+)", text) or _str(r"System software version\s*:\s*([^\n]+)", text))
     facts.setdefault("model", _str(r"^\s*(?:HUAWEI|Huawei)\s+(\S+)[^\n]*uptime is", text)
                      or _str(r"^Model:\s*(\S+)", text) or _str(r"^Arista\s+(\S+)", text)
-                     or _str(r"^cisco\s+(\S+)\s+\(", text) or _str(r"Model number\s*:\s*(\S+)", text))
+                     or _str(r"^cisco\s+(\S+)\s+\(", text) or _str(r"Model number\s*:\s*(\S+)", text)
+                     or _str(r"^\s*board-name:\s*(\S+)", text) or _str(r"^Hardware:\s+([^,\s]+)", text)
+                     or _str(r"^Version:\s*(Forti\S+)", text) or _str(r"^\s*H3C\s+(\S+)\s+uptime is", text)
+                     or _str(r"Product Name\s*:\s*([^\n]+)", text) or _str(r"HW model:\s*([^\n]+)", text)
+                     or _str(r"System Type\s*:\s*([^\n]+)", text))
     facts.setdefault("uptime", _str(r"uptime is\s+([^\n]+)", text) or _str(r"^Uptime:\s*([^\n]+)", text)
-                     or _str(r"^\s*Uptime\s+([^\n]+)", text))
+                     or _str(r"^\s*Uptime\s+([^\n]+)", text) or _str(r"^\s*uptime:\s*([^\n]+)", text)
+                     or _str(r"Up ?Time\s*:\s*([^\n|]+)", text) or _str(r"System Up ?Time\s*:\s*([^\n]+)", text)
+                     or _str(r"\bup\s+(\d+\s+(?:days?|hours?|mins?)[^\n]*)", text))
     for k in [k for k, v in facts.items() if v is None]:
         facts.pop(k)
 
@@ -302,13 +378,108 @@ def _facts(vendor, text, facts):
 _HW_SKIP = re.compile(r"^(NULL|LoopBack|InLoopBack|Vlanif|Tunnel|Virtual|Nve|MEth|Ethernet0/0/0$)|\.\d+$", re.I)
 
 
+def _iface_style(vendor: str) -> str:
+    spec = _vendors.get(vendor)
+    return spec.iface if spec else "arista"
+
+
+_IFNAME = re.compile(r"^[A-Za-z][A-Za-z\-]*\d[\w/:.\-]*$|^\d+(?:[/:]\d+)+$|^\d+$")
+_ADMIN_WORDS = re.compile(r"\b(administratively down|admin(?:istratively)?[- ]?down|adm|disabled|shutdown)\b", re.I)
+
+
+def _updown_line(line: str):
+    """Generic: an interface line with an up/down state word. Returns (name, state) or None."""
+    t = line.split()
+    if len(t) < 2:
+        return None
+    name = t[0]
+    if name.lower() in ("eth", "port-channel", "gigabitethernet", "tengigabitethernet", "ethernet") and len(t) > 2 \
+            and re.match(r"^\d", t[1]):
+        name = f"{t[0]} {t[1]}"
+    if not _IFNAME.match(name.replace(" ", "")):
+        return None
+    low = [x.lower().strip("*()") for x in t[1:]]
+    if _ADMIN_WORDS.search(line):
+        return name, "admin_down"
+    if "up" in low and "down" not in low:
+        return name, "up"
+    if "down" in low:
+        return name, "down"
+    return None
+
+
+def _interfaces_extra(style, text, intf):
+    """Parsers for vendors added in 2.4. Returns True when it handled the output."""
+    def add(name, state):
+        intf["counts"][state] = intf["counts"].get(state, 0) + 1
+        if state == "err_disabled":
+            intf["err_disabled"].append(name)
+        elif state == "down":
+            intf["down"].append(name)
+
+    lines = (text or "").splitlines()
+    if style == "mikrotik":                         # /interface print terse
+        for line in lines:
+            m = re.match(r"^\s*\d+\s+([A-Z ]*?)\s*name=(\S+)", line)
+            if not m or "type=ether" not in line:
+                continue
+            flags = m.group(1)
+            add(m.group(2), "admin_down" if "X" in flags else "up" if "R" in flags else "down")
+        return True
+    if style == "fortinet":                         # get system interface physical
+        name = None
+        for line in lines:
+            m = re.match(r"^\s*==\[(.+?)\]", line)
+            if m:
+                name = m.group(1)
+                continue
+            m = re.match(r"^\s*status:\s*(up|down)", line, re.I)
+            if name and m:
+                add(name, m.group(1).lower())
+                name = None
+        return True
+    if style == "panos":                            # show interface all
+        for line in lines:
+            t = line.split()
+            if len(t) >= 3 and re.match(r"^(ethernet|ae)\d", t[0]) and "." not in t[0] and "/" in t[2]:
+                st = t[2].split("/")[-1].lower()
+                add(t[0], "admin_down" if "power-down" in st else "up" if st.startswith("up") else "down")
+        return True
+    if style == "edgeos":                           # show interfaces (S/L column)
+        for line in lines:
+            t = line.split()
+            sl = next((x for x in t[1:4] if re.match(r"^[uAD]/[uD]$", x)), None)
+            if not t or not sl or "." in t[0]:
+                continue
+            add(t[0], "admin_down" if sl.startswith("A") else "up" if sl == "u/u" else "down")
+        return True
+    if style in ("brief", "updown"):
+        for line in lines:
+            if re.search(r"^\s*(Interface|Port|Name)\b", line, re.I):
+                continue
+            r = _updown_line(line)
+            if r:
+                add(*r)
+        return True
+    return False
+
+
 def _interfaces(vendor, text, intf):
+    style = _iface_style(vendor)
+    if _interfaces_extra(style, text, intf):
+        return
     for line in (text or "").splitlines():
         t = line.split()
         if len(t) < 3:
             continue
         name = t[0]
-        if vendor == "huawei":
+        if style == "huawei" and vendor == "h3c" and len(t) >= 2 and t[1].upper() in ("UP", "DOWN", "ADM", "STBY"):
+            if _HW_SKIP.search(name):
+                continue
+            state = {"UP": "up", "DOWN": "down", "ADM": "admin_down", "STBY": "standby"}[t[1].upper()]
+        elif style == "huawei" and vendor == "h3c":
+            continue
+        elif style == "huawei":
             if len(t) < 5 or not re.match(r"^[*^]?(up|down)", t[1], re.I):
                 continue
             phy = t[1].lower()
@@ -320,17 +491,23 @@ def _interfaces(vendor, text, intf):
                 continue
             state = "admin_down" if phy.startswith("*") else "up" if phy.startswith("up") else \
                 "standby" if phy.startswith("^") else "down"
-        elif vendor == "juniper":
+        elif style == "juniper":
             if "." in name or not re.match(r"^(ge|xe|et|fe|mge|ae|xle|me|em)-?\d", name):
                 continue
             if t[1] not in ("up", "down"):
                 continue
             state = "admin_down" if t[1] == "down" else "up" if t[2] == "up" else "down"
-        elif vendor == "cisco":    # cisco show interfaces status (same status words as EOS)
-            if not re.match(r"^(Gi|Te|Fa|Fo|Twe|Tw|Hu|Po|Eth|Et|Mg|Vl|Lo|Tu)\S*\d", name):
-                continue
-            m = re.search(r"\s(connected|notconnect|disabled|err-disabled|errdisabled|inactive|monitoring|faulty)\s", f" {line} ")
-            if not m:
+        elif style == "cisco":    # cisco show interfaces status (same status words as EOS)
+            m = re.search(r"\s(connected|notconnect|disabled|err-disabled|errdisabled|inactive|monitoring|faulty|"
+                          r"xcvrAbsent|sfpAbsent|noOperMem|linkFlapE|suspended)\s", f" {line} ")
+            if not re.match(r"^(Gi|Te|Fa|Fo|Twe|Tw|Hu|Po|Eth|Et|Mg|Vl|Lo|Tu)\S*\d", name) or not m:
+                r = _updown_line(line) if vendor != "cisco" else None    # NX-OS / OS10 / Ruijie variants
+                if not r:
+                    continue
+                name, state = r
+                intf["counts"][state] = intf["counts"].get(state, 0) + 1
+                if state == "down":
+                    intf["down"].append(name)
                 continue
             st = m.group(1).lower()
             state = {"connected": "up", "disabled": "admin_down", "err-disabled": "err_disabled",
@@ -641,7 +818,7 @@ def ai_summary(db, row, device, user=None) -> dict:
     check = _serialize(row, device.hostname, full=True)
     masker = IPMasker() if store.get(db, K_MASK_IPS, "0") == "1" else None
     language = store.get(db, K_AI_LANG, "English")
-    system = AI_PROMPT.format(vendor=device.vendor, model=device.model or check["facts"].get("model") or "unknown model",
+    system = AI_PROMPT.format(vendor=_vendor_label(device.vendor), model=device.model or check["facts"].get("model") or "unknown model",
                               hostname=device.hostname, language=language)
     raw = _ai_input(device, check)
     state = {}

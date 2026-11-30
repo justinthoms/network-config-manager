@@ -1,11 +1,11 @@
 # Network Config Manager (NCM)
 
-[![Version](https://img.shields.io/badge/version-2.3.0-1f4fd8)](CHANGELOG.md)
+[![Version](https://img.shields.io/badge/version-2.4.2-1f4fd8)](CHANGELOG.md)
 [![Python](https://img.shields.io/badge/python-3.10%2B-3776ab)](#quick-start)
-[![Vendors](https://img.shields.io/badge/vendors-Cisco%20%7C%20Huawei%20%7C%20Juniper%20%7C%20Arista-555)](#features)
+[![Vendors](https://img.shields.io/badge/vendors-20-555)](#supported-vendors)
 [![License: MIT](https://img.shields.io/badge/license-MIT-green)](#license)
 
-**Open-source, self-hosted network configuration backup and management tool.** NCM backs up the configuration of **Cisco, Huawei, Juniper and Arista** switches, routers and firewalls over **SSH or Telnet**, shows exactly what changed between backups, checks device health, keeps off-site copies in Google Drive and OneDrive, and can use AI to review risky changes — all from one web UI.
+**Open-source, self-hosted network configuration backup and management tool.** NCM backs up the configuration of **20 vendor platforms** — Cisco, Juniper, Huawei, Arista, MikroTik, Fortinet, Palo Alto, Nokia, HPE Aruba, ZTE and more — over **SSH or Telnet**, shows exactly what changed between backups, checks device health, keeps off-site copies in Google Drive and OneDrive, and can use AI to review risky changes — all from one web UI.
 
 Built for NOC and network operations teams who want a simple, private alternative to heavy commercial tools.
 
@@ -15,7 +15,7 @@ Built for NOC and network operations teams who want a simple, private alternativ
 
 ## Features
 
-- 💾 **Automatic config backups** — Cisco (IOS/IOS-XE), Huawei (VRP), Juniper (Junos), Arista (EOS), over SSH or Telnet. On demand or on a schedule, with retries, retention and daily backups for every device.
+- 💾 **Automatic config backups** — 20 vendor platforms (see [Supported vendors](#supported-vendors)), over SSH or Telnet. On demand or on a schedule, with retries, retention and daily backups for every device.
 - 🔄 **Change tracking** — per-device timeline and side-by-side diff, with timestamp/header noise hidden and cross-device compare.
 - 🔎 **Config viewer & search** — find text across every device's latest config; jump to the line and section; secrets hidden on screen.
 - 🩺 **Device health checks** — CPU, memory, power, temperature, interfaces and logs, graded OK / Warning / Critical.
@@ -24,6 +24,38 @@ Built for NOC and network operations teams who want a simple, private alternativ
 - 🔐 **Secure by default** — role-based access, encrypted credentials, strong passwords, sign-in lockout, audit log, security headers and a built-in self-check.
 - ⬆️ **In-app upgrades** — NCM tells you when a new version ships and upgrades itself, with one-click rollback.
 - 🌙 Dark mode, 📥 CSV import/export, installable as a web app.
+
+## Supported vendors
+
+| Vendor | Platform | Telnet | Status |
+|---|---|:-:|---|
+| Cisco | IOS / IOS-XE | ✓ | stable |
+| Cisco | NX-OS (Nexus) | ✓ | beta |
+| Cisco | IOS-XR (ASR / NCS) | ✓ | beta |
+| Cisco | ASA | | beta |
+| Juniper | Junos | ✓ | stable |
+| Huawei | VRP | ✓ | stable |
+| Arista | EOS | ✓ | stable |
+| MikroTik | RouterOS | | beta |
+| Fortinet | FortiGate (FortiOS) | | beta |
+| Palo Alto Networks | PAN-OS | ✓ | beta |
+| HPE Aruba | AOS-CX | | beta |
+| HPE Aruba | OS-Switch / ProCurve | ✓ | beta |
+| H3C / HPE | Comware | ✓ | beta |
+| Nokia | SR OS | ✓ | beta |
+| ZTE | ZXROS | ✓ | beta |
+| Ruijie | RGOS | ✓ | beta |
+| Dell EMC | OS10 | | beta |
+| Extreme Networks | EXOS / Switch Engine | ✓ | beta |
+| Ubiquiti | EdgeRouter (EdgeOS) | | beta |
+| VyOS | VyOS | | beta |
+
+*Beta* means the commands follow the vendor's documentation but have not yet been tested by the maintainers on real hardware. Please open an issue with the output if a backup or health check does not look right. Each vendor is one entry in [`backend/app/services/vendors.py`](backend/app/services/vendors.py); adding another vendor is usually a few lines there.
+
+## Coming next
+
+- **VLAN path map** — pick a VLAN and see every device and port that carries it (trunk or access), drawn as a map from the backed-up configs, with gaps highlighted where the VLAN is missing on a link.
+- **VLAN provisioning** — create a VLAN once and push it along a chosen path (VLAN database, trunk allowed lists, access ports) with a preview, approval and rollback.
 
 ## Quick start
 

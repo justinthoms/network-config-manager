@@ -7,7 +7,7 @@ import threading
 from pathlib import Path
 
 logger = logging.getLogger("ncm.maintenance")
-FINGERPRINT_VERSION = "2"   # v2 = fingerprint ignores timestamp / header lines
+FINGERPRINT_VERSION = "3"   # v2 = ignores timestamp / header lines; v3 = per-vendor noise lines (2.4)
 
 
 def backfill_fingerprints(batch: int = 500):

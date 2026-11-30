@@ -4,15 +4,12 @@
 from netmiko import ConnectHandler
 
 from app.core.crypto import decrypt_secret
+from app.services import vendors as _vendors
 
-SUPPORTED = {
-    "huawei": "huawei",
-    "juniper": "juniper_junos",
-    "arista": "arista_eos",
-    "cisco": "cisco_ios",          # IOS / IOS-XE
-}
+# vendor key -> Netmiko device type (SSH). See app/services/vendors.py.
+SUPPORTED = {k: v.netmiko for k, v in _vendors.VENDORS.items()}
 
-# Vendors that use an enable (privileged EXEC) step and "terminal length 0" paging.
+# Original vendors that use an enable step and "terminal length 0" paging.
 _ENABLE_VENDORS = ("arista", "cisco")
 
 PROTOCOLS = ("ssh", "telnet")
@@ -28,12 +25,40 @@ def netmiko_params(device) -> dict:
     code path (test, backup, live commands) connects the same way."""
     vendor = (device.vendor or "").lower()
     proto = _protocol(device)
+    spec = _vendors.get(vendor)
+    if proto == "telnet" and spec is not None and not spec.telnet:
+        raise ValueError(f"{spec.label} does not support Telnet in NCM. Use SSH.")
     device_type = SUPPORTED[vendor] + ("_telnet" if proto == "telnet" else "")
     port = device.ssh_port or (23 if proto == "telnet" else 22)
     pw = decrypt_secret(device.password_encrypted)
     return dict(device_type=device_type, host=device.management_ip, username=device.username,
                 password=pw, secret=pw, port=port,
                 timeout=30, conn_timeout=30, auth_timeout=30, banner_timeout=30, fast_cli=False)
+
+
+def prepare_session(conn, vendor: str):
+    """After login: privileged mode and paging off, so long outputs come back whole.
+
+    Netmiko already turns paging off for most drivers; the vendor entry adds
+    what Netmiko does not do."""
+    vendor = (vendor or "").lower()
+    spec = _vendors.get(vendor)
+    if vendor == "huawei":
+        conn.send_command("screen-length 0 temporary", read_timeout=10)
+        return
+    if vendor in _ENABLE_VENDORS or (spec is not None and spec.enable):
+        try:
+            if not conn.check_enable_mode():
+                conn.enable()
+        except Exception:
+            pass
+    if vendor in _ENABLE_VENDORS:
+        conn.send_command_timing("terminal length 0", read_timeout=10)
+    for cmd in (spec.paging if spec else ()):
+        try:
+            conn.send_command_timing(cmd, read_timeout=10)
+        except Exception:
+            pass
 
 
 def test_connection(device):
@@ -51,9 +76,10 @@ def test_connection(device):
 
         prompt = conn.find_prompt()
 
-        # Arista and Cisco backups require privileged EXEC mode, so test that
-        # privilege here as well. Huawei and Juniper do not use enable.
-        if vendor in _ENABLE_VENDORS:
+        # Vendors whose backups need privileged EXEC mode: test that privilege
+        # here as well. Huawei and Juniper do not use enable.
+        spec = _vendors.get(vendor)
+        if vendor in _ENABLE_VENDORS or (spec is not None and spec.enable):
             try:
                 conn.enable()
             except Exception:
@@ -89,7 +115,7 @@ def test_connection(device):
 # ───────────────────────── read-only live commands ─────────────────────────
 import re as _re
 
-_READ_VERB = {"huawei": ("display",), "juniper": ("show",), "arista": ("show",), "cisco": ("show",)}
+_READ_VERB = {k: v.verbs for k, v in _vendors.VENDORS.items() if v.verb_rule == "verb"}
 _PIPE_OK = {"match", "except", "count", "last", "no-more", "display", "find", "include", "exclude",
             "begin", "section", "i", "e", "b", "s", "inc", "exc", "grep", "json", "nz", "trim"}
 _BLOCKED = _re.compile(r"\b(reload|reboot|reset|delete|erase|format|write|save|copy|request|configure|"
@@ -109,6 +135,9 @@ def validate_show_command(vendor: str, command: str) -> str:
         raise LiveCommandError("Command is empty or too long")
     if any(ch in cmd for ch in (";", ">", "`", "$(", "\n", "&&")):
         raise LiveCommandError("Command contains characters that are not allowed")
+    spec = _vendors.get(vendor)
+    if spec is not None and spec.verb_rule == "routeros":
+        return _validate_routeros(cmd)
     verbs = _READ_VERB.get(vendor)
     if not verbs:
         raise LiveCommandError(f"Unsupported vendor: {vendor}")
@@ -124,23 +153,48 @@ def validate_show_command(vendor: str, command: str) -> str:
     return cmd
 
 
+_ROS_WORD = _re.compile(r"^[a-z0-9][a-z0-9\-]*$")
+
+
+def _validate_routeros(cmd: str) -> str:
+    """MikroTik RouterOS: '/menu sub-menu print [args]' only."""
+    if "|" in cmd:
+        raise LiveCommandError("RouterOS commands do not use '|' filters here")
+    if not cmd.startswith("/"):
+        raise LiveCommandError("RouterOS commands start with '/', for example '/interface print'")
+    words = cmd.split()
+    path = [w for w in words[0].strip("/").split("/") if w]
+    menu = path + []
+    i = 1
+    while i < len(words) and words[i] != "print":
+        menu.append(words[i]); i += 1
+    if i >= len(words) or words[i] != "print":
+        raise LiveCommandError("Only read-only RouterOS 'print' commands are allowed, for example '/ip route print'")
+    if not menu or not all(_ROS_WORD.match(w) for w in menu):
+        raise LiveCommandError("This command is not allowed")
+    if _BLOCKED.search(" ".join(menu)) or any(w in ("export", "user", "file") for w in menu):
+        raise LiveCommandError("This command is not allowed")
+    args = " ".join(words[i + 1:])
+    if _re.search(r"\b(file|to|interval|follow|follow-only)\s*=", args) or _re.search(r"\b(follow|follow-only)\b", args):
+        raise LiveCommandError("These print options are not allowed")
+    return cmd
+
+
+def _live(vendor: str, cmd: str) -> str:
+    spec = _vendors.get(vendor)
+    suffix = spec.live_suffix if spec else ""
+    if suffix and suffix.strip() not in cmd:
+        return cmd + suffix
+    return cmd
+
+
 def run_show_command(device, command: str, max_chars: int = 20000) -> str:
     vendor = (device.vendor or "").lower()
-    cmd = validate_show_command(vendor, command)
-    if vendor == "juniper" and "no-more" not in cmd:
-        cmd += " | no-more"
+    cmd = _live(vendor, validate_show_command(vendor, command))
     conn = None
     try:
         conn = ConnectHandler(**netmiko_params(device))
-        if vendor == "huawei":
-            conn.send_command("screen-length 0 temporary", read_timeout=10)
-        elif vendor in _ENABLE_VENDORS:
-            try:
-                if not conn.check_enable_mode():
-                    conn.enable()
-            except Exception:
-                pass
-            conn.send_command_timing("terminal length 0", read_timeout=10)
+        prepare_session(conn, vendor)
         out = conn.send_command(cmd, read_timeout=60)
         return out if len(out) <= max_chars else out[:max_chars] + "\n<OUTPUT TRUNCATED>"
     finally:
@@ -153,7 +207,10 @@ def run_show_command(device, command: str, max_chars: int = 20000) -> str:
 
 _UNSUPPORTED_RE = _re.compile(
     r"(Error:\s*(Unrecognized|Wrong parameter|Incomplete|Too many)|syntax error|unknown command|"
-    r"% ?Invalid input|% ?Incomplete command|% ?Ambiguous command|error: command is not valid)",
+    r"% ?Invalid input|% ?Incomplete command|% ?Ambiguous command|error: command is not valid|"
+    r"bad command name|expected end of command|no such item|Unknown action|command parse error|"
+    r"Invalid syntax|Unknown command|Invalid command|MINOR: CLI|Error: Unrecognized command|% ?Unknown command|"
+    r"%\s*Invalid parameter)",
     _re.IGNORECASE)
 
 
@@ -174,22 +231,14 @@ def run_show_commands(device, commands: list[str], max_chars: int = 60000) -> di
     conn = None
     try:
         conn = ConnectHandler(**netmiko_params(device))
-        if vendor == "huawei":
-            conn.send_command("screen-length 0 temporary", read_timeout=10)
-        elif vendor in _ENABLE_VENDORS:
-            try:
-                if not conn.check_enable_mode():
-                    conn.enable()
-            except Exception:
-                pass
-            conn.send_command_timing("terminal length 0", read_timeout=10)
+        prepare_session(conn, vendor)
         prompt = conn.find_prompt()
         results = []
         for original, cmd, err in checked:
             if err:
                 results.append({"command": original, "output": "", "ok": False, "error": err})
                 continue
-            run = cmd + " | no-more" if vendor == "juniper" and "no-more" not in cmd else cmd
+            run = _live(vendor, cmd)
             try:
                 out = conn.send_command(run, read_timeout=90)
             except Exception as exc:

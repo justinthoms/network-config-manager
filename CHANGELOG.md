@@ -1,5 +1,22 @@
 # Changelog
 
+## 2.4.2 (November 2026)
+
+**Added**
+- 16 more vendor platforms (20 in total): Cisco NX-OS, IOS-XR and ASA; MikroTik RouterOS; Fortinet FortiGate; Palo Alto PAN-OS; HPE Aruba CX and OS-Switch (ProCurve); H3C / HPE Comware; Nokia SR OS; ZTE ZXROS; Ruijie; Dell OS10; Extreme EXOS; Ubiquiti EdgeRouter; VyOS. The new ones are marked *beta* until tested on real hardware.
+- One vendor registry (`backend/app/services/vendors.py`) drives connection, config backup, read-only command allow-lists, default health check commands, interface parsing and timestamp-noise filtering. Adding a vendor is one entry there.
+- Health checks read CPU, memory, version, model, uptime and interface state for the new vendors.
+- Searchable vendor picker with categories in the device form; vendor badges with each vendor's colour and short name.
+- Roadmap: **VLAN path map** and **VLAN provisioning** are listed as the next features.
+
+**Security**
+- MikroTik live commands are limited to `/… print` (no `/export`, `/user`, `/file`, `follow`, `file=`); FortiGate to `get`. Backup commands are never accepted as live commands.
+- Secret masking also covers `key=value` secrets (RouterOS `password=`, `secret=`, `wpa2-pre-shared-key=`), RouterOS SNMP community names, FortiOS `ENC` values and `psksecret`.
+- Telnet is refused for platforms whose driver has no Telnet support.
+
+**Changed**
+- Config fingerprints ignore more noise lines (IOS `Building configuration...` / `Current configuration : N bytes` / `! Last configuration change at`, NX-OS, IOS-XR, ASA, RouterOS, FortiOS, Nokia, ProCurve, EXOS headers). Existing backups are re-fingerprinted once in the background, so they are no longer shown as "changed" because of these lines.
+
 ## 2.4.1 (November 2026)
 
 **Fixed**
