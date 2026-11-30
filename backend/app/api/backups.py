@@ -277,3 +277,47 @@ def backup_now(device_id: int, db: Session = Depends(get_db),
                  status="SUCCESS" if result.get("success") else "FAILED",
                  details=result.get("error") or result.get("file_path"))
     return result
+
+
+# ───────────────────────── bulk: many devices in parallel ─────────────────────────
+
+from pydantic import BaseModel as _BM, Field as _F  # noqa: E402
+
+
+class BulkIn(_BM):
+    device_ids: list[int] | None = _F(default=None, max_length=5000)
+    site: str | None = _F(default=None, max_length=100)
+
+
+@router.post("/run-all")
+def run_all(data: BulkIn, db: Session = Depends(get_db), user=Depends(require_permission("backups.run"))):
+    """Back up every enabled device (or the given ones / one site) with a pool of parallel SSH sessions."""
+    from app.services import bulk
+    q = db.query(Device).filter(Device.enabled.is_(True))
+    if data.device_ids:
+        q = q.filter(Device.id.in_(data.device_ids))
+    if data.site:
+        q = q.filter(Device.site == data.site)
+    ids = [d.id for d in q.order_by(Device.id).all()]
+    if not ids:
+        raise HTTPException(400, "No enabled devices to back up")
+    run = bulk.start(ids, user.username)
+    record_audit(db, user, "BACKUP_RUN_ALL", "device", "bulk", details=f"{run['total']} devices, {run['workers']} at a time")
+    return {k: v for k, v in run.items() if k != "results"}
+
+
+@router.get("/run-all/current")
+def run_all_current(user=Depends(require_permission("backups.view"))):
+    from app.services import bulk
+    r = bulk.current()
+    return {k: v for k, v in r.items() if k != "results"} if r else {}
+
+
+@router.get("/run-all/{run_id}")
+def run_all_status(run_id: str, user=Depends(require_permission("backups.view"))):
+    from app.services import bulk
+    r = bulk.get(run_id)
+    if not r:
+        raise HTTPException(404, "Run not found")
+    return r
+

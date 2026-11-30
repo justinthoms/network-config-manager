@@ -1,5 +1,23 @@
 # Changelog
 
+## 2.5.0 (December 2026)
+
+**Added: VLANs page** (new tab)
+- **VLAN map:** pick a VLAN and see which devices and ports carry it (tagged or untagged), read from the latest backups, drawn over the links NCM discovers with LLDP/CDP. A link where only one end carries the VLAN is shown as a red gap.
+- **Pass a VLAN (beta):** create a VLAN and carry it through the network in **Manual** mode (pick devices, then tick ports as Tagged or Untagged next to each port's mode, current VLANs, LLDP neighbour and description) or **Automatic** mode (tick the devices it must reach; NCM finds the path over known links and ticks the trunk ports on both ends of every link).
+- Works across vendors in one change: Cisco IOS/IOS-XE, NX-OS, Arista, Ruijie, Huawei, H3C/Comware, Juniper (EX/QFX, ELS), HPE Aruba CX and OS-Switch. Each device gets its own syntax; Huawei and H3C **hybrid** ports use hybrid commands and keep their PVID.
+- **Checks before anything is sent:** VLAN ID range and Cisco reserved VLANs, port modes, access port moving from another VLAN, shut-down ports, both ends of every link, a VLAN that stops at a device outside the plan, **VTP client** (refused) and VTP server (warned), **MST** VLAN-to-instance mapping that differs between devices.
+- **No disruption by design:** VLANs are only *added* to trunk allowed lists (never replaced); NCM never changes a port's mode, native VLAN/PVID or shutdown state. **Phase 1** creates the VLAN and adds it to trunks/hybrids on every device in parallel; **phase 2** sets access ports only after phase 1 worked everywhere.
+- **Safe push:** configuration changes are off until a Super Admin turns them on; every push needs a fresh re-check, the VLAN ID typed to confirm, a backup before and after each device, verification against the new backup, and one-click **rollback** with the generated undo commands. Every step is in the audit log. History tab lists past changes with diffs.
+- New permissions: `vlan.view` (all roles), `vlan.plan` (operator and above), `vlan.push` (admin and super admin), `vlan.manage` (super admin).
+- **LLDP off? NCM can turn it on.** Discovery notices devices where LLDP is off (from the device's answer and its configuration: IOS without `lldp run`, NX-OS without `feature lldp`, Huawei `undo lldp enable`, Junos without `protocols lldp`, and so on) and lists them with the vendor's command (`lldp run`, `feature lldp`, `lldp enable`, `lldp global enable`, `set protocols lldp interface all`, ...). Turn it on with one click (type LLDP to confirm), or switch on **Turn LLDP on automatically during discovery**. Backups are taken before and after, and links are discovered again 40 seconds later, once neighbours have exchanged LLDP.
+
+**Faster backups**
+- **Back up all devices** now runs on the server with a pool of parallel SSH sessions (default 16 at a time, `BACKUP_CONCURRENCY` in `.env`, 1-64) and shows live progress, instead of three at a time from the browser. 100 devices at about 10 s each take roughly a minute instead of several.
+- Scheduled backups that fall due together also run side by side, up to the same limit.
+- Each backup is quicker: Netmiko's fast mode is on, Cisco and Arista paging no longer waits on fixed timers, and Arista's config read returns when the prompt does. A device that fails in fast mode is retried once in Netmiko's careful mode (not on a wrong password).
+- SQLite runs in WAL mode with a busy timeout, so parallel backups do not hit "database is locked".
+
 ## 2.4.2 (November 2026)
 
 **Added**

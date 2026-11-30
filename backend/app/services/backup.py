@@ -10,7 +10,7 @@ from netmiko import ConnectHandler
 from app.core.config import settings
 from app.core.crypto import decrypt_secret
 from app.models.backup import Backup
-from app.services.network import SUPPORTED, netmiko_params, prepare_session, _UNSUPPORTED_RE
+from app.services.network import SUPPORTED, netmiko_params, prepare_session, _UNSUPPORTED_RE, _paging_off
 from app.services import vendors as _vendors
 
 
@@ -34,20 +34,15 @@ def _arista_config(conn):
             pass
 
         # Disable terminal paging.
-        conn.send_command_timing(
-            "terminal length 0",
-            read_timeout=10,
-        )
+        _paging_off(conn)
 
-        # Small pause so EOS applies terminal setting.
-        time.sleep(0.5)
-
-        # Get the complete running configuration.
-        output = conn.send_command_timing(
-            "show running-config | no-more",
-            read_timeout=60,
-            last_read=3.0,
-        )
+        # Get the complete running configuration. Wait for the prompt to come back
+        # (fast); fall back to a timing read if the prompt cannot be matched.
+        try:
+            output = conn.send_command("show running-config | no-more", read_timeout=90,
+                                       expect_string=r"[>#]\s*$")
+        except Exception:
+            output = conn.send_command_timing("show running-config | no-more", read_timeout=90, last_read=2.0)
 
         if not output:
             raise RuntimeError("Arista returned empty configuration output")
@@ -88,9 +83,8 @@ def _cisco_config(conn):
             conn.enable()
     except Exception:
         pass
-    conn.send_command_timing("terminal length 0", read_timeout=10)
-    time.sleep(0.3)
-    output = conn.send_command("show running-config", read_timeout=60,
+    _paging_off(conn)
+    output = conn.send_command("show running-config", read_timeout=90,
                                strip_prompt=False, strip_command=False)
     if not output or len(output.strip()) < 50:
         raise RuntimeError(f"Cisco configuration output unexpectedly short: {len(output or '')} bytes")
@@ -180,9 +174,20 @@ def run_backup(device, db):
         if vendor not in SUPPORTED:
             raise RuntimeError(f"Unsupported vendor: {vendor}")
 
-        conn = ConnectHandler(**netmiko_params(device))
-
-        output = _get_config(device, conn)
+        try:
+            conn = ConnectHandler(**netmiko_params(device, fast=True))
+            output = _get_config(device, conn)
+        except Exception as fast_exc:
+            # Some older or slow devices need Netmiko's careful (slow) mode: retry once that way.
+            if "Authentication" in type(fast_exc).__name__ or "uthentication failed" in str(fast_exc):
+                raise
+            try:
+                if conn is not None:
+                    conn.disconnect()
+            except Exception:
+                pass
+            conn = ConnectHandler(**netmiko_params(device, fast=False))
+            output = _get_config(device, conn)
         if not output or len(output.strip()) < 20:
             raise RuntimeError("Configuration output is empty or unexpectedly short")
         output = output.strip()

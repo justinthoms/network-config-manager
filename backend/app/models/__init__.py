@@ -11,3 +11,4 @@ from app.models.setting import AppSetting  # noqa: F401
 from app.models.ai_review import AIReview  # noqa: F401
 from app.models.ai_provider import AIProvider  # noqa: F401
 from app.models.health import HealthCheck  # noqa: F401
+from app.models.vlan_job import VlanJob  # noqa: F401

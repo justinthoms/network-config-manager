@@ -13,6 +13,7 @@ PERMISSIONS = {
     "users.view", "users.create", "users.edit", "users.delete",
     "audit.view", "security.view",
     "system.view", "system.update",
+    "vlan.view", "vlan.plan", "vlan.push", "vlan.manage",
 }
 
 ROLE_PERMISSIONS = {
@@ -28,6 +29,7 @@ ROLE_PERMISSIONS = {
         "health.view", "health.run", "health.manage",
         "users.view", "users.create", "users.edit",
         "audit.view", "security.view", "system.view",
+        "vlan.view", "vlan.plan", "vlan.push",
     },
     "operator": {
         "dashboard.view",
@@ -38,10 +40,11 @@ ROLE_PERMISSIONS = {
         "cloud.view", "cloud.sync",
         "ai.view", "ai.run",
         "health.view", "health.run",
+        "vlan.view", "vlan.plan",
     },
     "viewer": {
         "dashboard.view", "devices.view", "backups.view", "backups.diff", "schedules.view",
-        "files.view", "cloud.view", "ai.view", "health.view",
+        "files.view", "cloud.view", "ai.view", "health.view", "vlan.view",
     },
 }
 ROLES = ROLE_PERMISSIONS

@@ -16,6 +16,8 @@ class Settings(BaseSettings):
 
     database_url: str = "sqlite:///./ncm.db"
     backup_root: str = "./backups"
+    # How many devices are backed up at the same time (bulk runs and schedules). 1-64.
+    backup_concurrency: int = 16
 
     access_token_expire_minutes: int = 480
 
