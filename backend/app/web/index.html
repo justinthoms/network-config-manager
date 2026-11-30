@@ -496,6 +496,35 @@ html[data-theme="dark"] .kb.ollama{background:#3b4252}
 @media (max-width:600px){.chat{inset:0;width:auto;height:auto;border-radius:0}.chat-fab span{display:none}.chat-fab{padding:0 15px}}
 .toasts{bottom:86px!important}
 
+
+/* ── VLANs ── */
+.vl-top{display:flex;gap:12px;align-items:end;flex-wrap:wrap}
+.vl-grid{display:grid;grid-template-columns:330px 1fr;gap:18px;align-items:start}
+@media (max-width:1100px){.vl-grid{grid-template-columns:1fr}}
+.vl-devs{max-height:640px;overflow-y:auto}
+.vl-dev{display:flex;align-items:center;gap:10px;padding:10px 14px;border-bottom:1px solid var(--line);cursor:pointer}
+.vl-dev:hover{background:var(--raised)}
+.vl-dev.on{background:var(--signal-soft)}
+.vl-dev .meta{flex:1;min-width:0}.vl-dev b{display:block;font-size:.92rem}.vl-dev small{color:var(--muted);font-size:.78rem}
+.vl-count{font-size:.74rem;font-weight:700;color:var(--signal);background:var(--signal-soft);border-radius:10px;padding:1px 8px;white-space:nowrap}
+.vl-ports td{white-space:nowrap}.vl-ports td.wrap{white-space:normal}
+.vl-ports input[type=checkbox]{width:18px;height:18px;accent-color:var(--signal)}
+.vl-ports tr.sel td{background:color-mix(in srgb,var(--signal-soft) 60%,transparent)}
+.vl-mode{font-size:.72rem;font-weight:700;border-radius:6px;padding:1px 7px;text-transform:uppercase;letter-spacing:.03em}
+.vl-mode.trunk{background:var(--signal-soft);color:var(--signal)}.vl-mode.hybrid{background:var(--act-soft);color:var(--act)}
+.vl-mode.access{background:var(--link-soft);color:var(--link)}.vl-mode.routed,.vl-mode.other{background:var(--raised);color:var(--muted)}
+.vl-nb{font-size:.78rem;color:var(--muted)}.vl-nb b{color:var(--text-2)}
+.vl-check{display:flex;gap:10px;align-items:flex-start;padding:8px 0;border-bottom:1px solid var(--line);font-size:.9rem}
+.vl-check:last-child{border-bottom:0}
+.vl-check .lv{flex:none;font-size:.7rem;font-weight:800;border-radius:6px;padding:2px 7px;text-transform:uppercase}
+.vl-check .lv.error{background:var(--fault-soft);color:var(--fault)}.vl-check .lv.warning{background:var(--act-soft);color:var(--act)}.vl-check .lv.info{background:var(--raised);color:var(--muted)}
+.vl-cmd{display:grid;grid-template-columns:repeat(auto-fill,minmax(360px,1fr));gap:14px}
+.vl-cmd pre{font-family:var(--mono);font-size:.76rem;background:var(--raised);border:1px solid var(--line);border-radius:8px;padding:10px 12px;margin:6px 0 0;overflow-x:auto;white-space:pre}
+.vl-map{width:100%;height:auto;display:block}
+.vl-map text{font-family:var(--sans);fill:var(--text)}
+.vl-legend{display:flex;gap:18px;flex-wrap:wrap;font-size:.84rem;color:var(--muted)}
+.vl-legend i{display:inline-block;width:22px;height:4px;border-radius:2px;margin-right:6px;vertical-align:3px}
+
 /* ── roadmap ── */
 .road{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:14px}
 .road-item{border:1px dashed var(--line-2);border-radius:var(--r);padding:16px;background:var(--surface)}
@@ -668,6 +697,7 @@ pre.code .mask{background:var(--fault-soft);color:var(--fault);border-radius:4px
       <button data-page="files" data-permission="files.view" title="File browser">Files</button>
       <button data-page="schedules" data-permission="schedules.view">Schedules</button>
       <button data-page="cloud" data-permission="cloud.view">Cloud</button>
+      <button data-page="vlans" data-permission="vlan.view">VLANs</button>
       <button data-page="ai" data-permission="ai.view">AI review</button>
     </nav>
     <div class="appbar-right">
@@ -940,6 +970,18 @@ pre.code .mask{background:var(--fault-soft);color:var(--fault);border-radius:4px
               <div class="table-wrap" id="pfProviders"></div></div>
           </div>
         </div>
+      </section>
+
+      <!-- VLANS -->
+      <section id="page-vlans" class="page">
+        <div class="page-head">
+          <div><h1>VLANs</h1><p>See where a VLAN runs across the network, and pass a VLAN through devices and ports the way an engineer would: checked, previewed, staged and reversible.</p></div>
+          <div class="toolbar"><div class="seg" id="vlTabs"><button class="on" data-v="map">Map</button><button data-v="prov" data-permission="vlan.plan">Pass a VLAN</button><button data-v="hist">History</button></div></div>
+        </div>
+        <div id="vlSettings"></div>
+        <div id="vlMap"></div>
+        <div id="vlProv" class="hidden"></div>
+        <div id="vlHist" class="hidden"></div>
       </section>
 
       <!-- ROADMAP -->
@@ -1255,9 +1297,9 @@ $('loginForm').onsubmit = e => { e.preventDefault(); login(); };
 
 // ───────────── navigation ─────────────
 const TITLES = { dashboard:'Overview', devices:'Devices', backups:'Backups', diff:'Config changes', search:'Config search', files:'File browser',
-  schedules:'Schedules', health:'Device health', cloud:'Cloud backup', ai:'AI review', profile:'My profile', users:'Users', audit:'Audit log', security:'Security', updates:'Updates', roadmap:'Roadmap' };
+  schedules:'Schedules', health:'Device health', cloud:'Cloud backup', ai:'AI review', profile:'My profile', users:'Users', audit:'Audit log', security:'Security', updates:'Updates', roadmap:'Roadmap', vlans:'VLANs' };
 const PAGE_PERM = { devices:'devices.view', backups:'backups.view', search:'backups.view', diff:'backups.diff', files:'files.view',
-  schedules:'schedules.view', health:'health.view', cloud:'cloud.view', ai:'ai.view', users:'users.view', audit:'audit.view', security:'security.view', updates:'system.view' };
+  schedules:'schedules.view', health:'health.view', cloud:'cloud.view', ai:'ai.view', users:'users.view', audit:'audit.view', security:'security.view', updates:'system.view', vlans:'vlan.view' };
 document.querySelectorAll('#nav button[data-page], #userMenu button[data-page]').forEach(b => b.onclick = () => { $('userMenu').classList.add('hidden'); showPage(b.dataset.page); });
 function toggleUserMenu(e) { e.stopPropagation(); $('userMenu').classList.toggle('hidden'); }
 document.addEventListener('click', e => { if (!e.target.closest('.umenu')) $('userMenu').classList.add('hidden'); });
@@ -1292,6 +1334,7 @@ function refreshCurrent(fromNav) {
   if (n === 'security') loadSecurity();
   if (n === 'updates') loadUpdates();
   if (n === 'roadmap') renderRoadmap();
+  if (n === 'vlans') loadVlans();
   if (n === 'ai') loadAI();
   if (n === 'profile') loadProfile();
 }
@@ -3269,11 +3312,240 @@ async function sendChat(text) {
   }
 }
 
+
+// ───────────── VLANs ─────────────
+S.vl = { tab: 'map', inv: null, list: [], vid: '', vp: { vlan: '', name: '', mode: 'manual', devs: {}, active: null, ends: new Set(), trunksOnly: false, q: '' }, job: null };
+document.querySelectorAll('#vlTabs button').forEach(b => b.onclick = () => {
+  document.querySelectorAll('#vlTabs button').forEach(x => x.classList.toggle('on', x === b)); S.vl.tab = b.dataset.v; renderVlanTab();
+});
+async function loadVlans() {
+  try {
+    const [st, inv, list] = await Promise.all([apiJSON('/api/vlans/settings'), apiJSON('/api/vlans/inventory'), apiJSON('/api/vlans/list')]);
+    S.vl.settings = st; S.vl.inv = inv; S.vl.list = list;
+  } catch (e) { $('vlMap').innerHTML = `<div class="alert bad">${esc(e.message)}</div>`; return; }
+  const st = S.vl.settings;
+  $('vlSettings').innerHTML = `<div class="panel"><div class="panel-body" style="display:flex;gap:18px;align-items:center;flex-wrap:wrap">
+      <div style="flex:1;min-width:260px"><b>Links</b> <span class="muted">${st.links.count ? `${st.links.count} links found by LLDP/CDP, ${esc(ago(st.links.at))}` : 'not discovered yet. Discover them to see the map and use Automatic mode.'}</span></div>
+      ${can('vlan.plan') ? `<button class="btn btn-sm" onclick="vlDiscover(this)">${ico('refresh')}Discover links (LLDP/CDP)</button>` : ''}
+      ${can('vlan.manage') ? `<label class="switch"><input type="checkbox" ${st.write_enabled ? 'checked' : ''} onchange="vlWrite(this.checked)"><span class="track"></span>Allow NCM to change device configuration</label>`
+        : `<span class="pill ${st.write_enabled ? 'ok' : 'plain'}">${st.write_enabled ? 'Configuration changes allowed' : 'Configuration changes off'}</span>`}
+    </div></div>`;
+  renderVlanTab();
+}
+async function vlWrite(on) {
+  if (on && !confirm('Allow NCM to push configuration changes (VLANs) to devices? Every change still needs a preview and a typed confirmation.')) return loadVlans();
+  try { await apiJSON('/api/vlans/settings', { method:'PUT', body: JSON.stringify({ write_enabled: on }) }); toast(on ? 'Configuration changes allowed' : 'Configuration changes turned off'); loadVlans(); }
+  catch (e) { toast(e.message, 'err'); }
+}
+async function vlDiscover(btn) {
+  await busy(btn, async () => {
+    try { const r = await apiJSON('/api/vlans/discover', { method:'POST' });
+      toast(`${r.count} links found${r.errors?.length ? `, ${r.errors.length} devices did not answer` : ''}`, r.errors?.length ? 'info' : 'ok'); loadVlans(); }
+    catch (e) { toast(e.message, 'err'); }
+  });
+}
+function renderVlanTab() {
+  ['map','prov','hist'].forEach(t => $({map:'vlMap',prov:'vlProv',hist:'vlHist'}[t]).classList.toggle('hidden', S.vl.tab !== t));
+  if (S.vl.tab === 'map') renderVlMapShell();
+  if (S.vl.tab === 'prov') renderVlProv();
+  if (S.vl.tab === 'hist') loadVlHist();
+}
+// map
+function renderVlMapShell() {
+  const opts = S.vl.list.map(v => `<option value="${v.id}">${v.id} ${esc(v.names.join(' / '))}</option>`).join('');
+  $('vlMap').innerHTML = `<div class="panel"><div class="panel-body vl-top">
+      <label class="f" style="width:220px">VLAN ID<input class="input mono" id="vlMapId" list="vlKnown" value="${esc(S.vl.vid)}" placeholder="e.g. 300" onkeydown="if(event.key==='Enter')vlShowMap()"></label><datalist id="vlKnown">${opts}</datalist>
+      <button class="btn btn-primary" onclick="vlShowMap()">Show map</button>
+      <span class="muted" style="font-size:.86rem">${S.vl.list.length} VLANs found in the latest backups</span></div></div>
+    <div id="vlMapOut"></div>`;
+  if (S.vl.vid) vlShowMap();
+}
+async function vlShowMap() {
+  const vid = +$('vlMapId').value; if (!vid) return;
+  S.vl.vid = vid;
+  try { renderVlMap(await apiJSON('/api/vlans/map/' + vid)); } catch (e) { $('vlMapOut').innerHTML = `<div class="alert bad">${esc(e.message)}</div>`; }
+}
+function renderVlMap(m) {
+  const nodes = m.nodes.filter(n => n.view), byId = Object.fromEntries(nodes.map(n => [n.id, n]));
+  const carrying = nodes.filter(n => n.ports.length || n.in_db), gaps = m.links.filter(l => l.state === 'gap');
+  // layered layout from the best-connected device
+  const adj = {}; m.links.forEach(l => { (adj[l.a] ||= []).push(l.b); (adj[l.b] ||= []).push(l.a); });
+  const root = nodes.slice().sort((a, b) => (adj[b.id]?.length || 0) - (adj[a.id]?.length || 0))[0];
+  const layer = {}; if (root) { layer[root.id] = 0; const q = [root.id]; while (q.length) { const c = q.shift(); (adj[c] || []).forEach(n => { if (layer[n] == null && byId[n]) { layer[n] = layer[c] + 1; q.push(n); } }); } }
+  const maxL = Math.max(0, ...Object.values(layer)); nodes.forEach(n => { if (layer[n.id] == null) layer[n.id] = maxL + 1; });
+  const rows = {}; nodes.forEach(n => (rows[layer[n.id]] ||= []).push(n));
+  const W = 1200, RH = 150, NW = 190, pos = {};
+  Object.entries(rows).forEach(([l, list]) => list.forEach((n, i) => { pos[n.id] = [((i + 1) * W) / (list.length + 1), 60 + l * RH]; }));
+  const H = 60 + Math.max(...Object.keys(rows).map(Number), 0) * RH + 70;
+  const col = { carried: 'var(--link)', gap: 'var(--fault)', none: 'var(--line-2)' };
+  const edges = m.links.filter(l => pos[l.a] && pos[l.b]).map(l => { const [x1, y1] = pos[l.a], [x2, y2] = pos[l.b];
+    return `<g><title>${esc(l.a_name)} ${esc(l.a_port)} to ${esc(l.b_name)} ${esc(l.b_port)}: ${l.state === 'carried' ? 'both ends carry the VLAN' : l.state === 'gap' ? 'only one end carries the VLAN' : 'not carried'}</title>
+      <line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${col[l.state]}" stroke-width="${l.state === 'none' ? 2 : 5}" ${l.state === 'gap' ? 'stroke-dasharray="10 7"' : ''} stroke-linecap="round"/></g>`; }).join('');
+  const boxes = nodes.map(n => { const [x, y] = pos[n.id], on = n.ports.length || n.in_db, spec = vendorSpec(n.vendor);
+    return `<g><title>${esc(n.hostname)}: ${n.ports.length} ports carry VLAN ${m.vlan}${n.in_db ? '' : ', not in the VLAN database'}</title>
+      <rect x="${x - NW / 2}" y="${y - 28}" width="${NW}" height="56" rx="12" fill="var(--surface)" stroke="${on ? 'var(--link)' : 'var(--line-2)'}" stroke-width="${on ? 3 : 1.5}"/>
+      <rect x="${x - NW / 2 + 10}" y="${y - 16}" width="32" height="32" rx="8" fill="${esc(spec?.color || '#667085')}"/>
+      <text x="${x - NW / 2 + 26}" y="${y + 5}" text-anchor="middle" font-size="12" font-weight="800" fill="#fff" style="fill:#fff">${esc(spec?.short || '?')}</text>
+      <text x="${x - NW / 2 + 52}" y="${y - 3}" font-size="14" font-weight="700">${esc(n.hostname.length > 16 ? n.hostname.slice(0, 15) + '…' : n.hostname)}</text>
+      <text x="${x - NW / 2 + 52}" y="${y + 15}" font-size="12" style="fill:var(--muted)">${on ? n.ports.length + ' ports' : 'not carried'}</text></g>`; }).join('');
+  $('vlMapOut').innerHTML = `<div class="panel"><div class="panel-head"><div><h3>VLAN ${m.vlan}${carrying.find(n => n.name) ? ' ' + esc(carrying.find(n => n.name).name) : ''}</h3>
+      <p>${carrying.length} of ${nodes.length} devices carry it${gaps.length ? `, <b style="color:var(--fault)">${gaps.length} link${gaps.length > 1 ? 's' : ''} with a gap</b>` : ''}. From the latest backups${m.links_at ? '; links from LLDP ' + esc(ago(m.links_at)) : ''}.</p></div>
+      <div class="vl-legend"><span><i style="background:var(--link)"></i>Both ends carry</span><span><i style="background:var(--fault)"></i>Gap: one end only</span><span><i style="background:var(--line-2)"></i>Not carried</span></div></div>
+      <div class="panel-body" style="overflow-x:auto">${m.links.length ? '' : '<div class="alert info" style="margin-bottom:12px">No links known yet. Click <b>Discover links</b> so NCM can draw how devices connect.</div>'}
+      <svg class="vl-map" viewBox="0 0 ${W} ${H}" style="min-width:760px">${edges}${boxes}</svg></div></div>
+    <div class="panel"><div class="panel-head"><h3>Ports carrying VLAN ${m.vlan}</h3></div><div class="table-wrap"><table class="t"><thead><tr><th>Device</th><th>Ports</th></tr></thead><tbody>
+      ${carrying.map(n => `<tr><td><div class="dev">${vendorBadge(n)}<b>${esc(n.hostname)}</b></div></td><td class="wrap">${n.ports.map(p => `<span class="pill ${p.how === 'tagged' ? 'info' : 'ok'} plain" style="margin:2px" title="${esc(p.desc)}">${esc(p.name)} ${p.how}</span>`).join('') || '<span class="muted">VLAN exists, no ports</span>'}</td></tr>`).join('') || '<tr><td colspan="2" class="empty">No device carries this VLAN.</td></tr>'}
+    </tbody></table></div></div>`;
+}
+// provisioning
+function vlDevSel(id) { return (S.vl.vp.devs[id] ||= { tagged: new Set(), untagged: new Set() }); }
+function renderVlProv() {
+  const vp = S.vl.vp, inv = S.vl.inv || [];
+  const q = vp.q.toLowerCase();
+  const list = inv.filter(d => !q || `${d.hostname} ${d.site || ''} ${d.vendor}`.toLowerCase().includes(q));
+  const count = id => { const s = S.vl.vp.devs[id]; return s ? s.tagged.size + s.untagged.size : 0; };
+  $('vlProv').innerHTML = `<div class="panel"><div class="panel-body vl-top">
+      <label class="f" style="width:150px">VLAN ID<input class="input mono" id="vpId" value="${esc(vp.vlan)}" placeholder="2-4094" oninput="S.vl.vp.vlan=this.value"></label>
+      <label class="f" style="width:240px">Name<input class="input" id="vpName" value="${esc(vp.name)}" placeholder="e.g. CCTV" maxlength="32" oninput="S.vl.vp.name=this.value"></label>
+      <div><label class="f">Mode</label><div class="seg" id="vpMode" style="margin-top:6px"><button class="${vp.mode === 'manual' ? 'on' : ''}" onclick="S.vl.vp.mode='manual';renderVlProv()">Manual</button><button class="${vp.mode === 'auto' ? 'on' : ''}" onclick="S.vl.vp.mode='auto';renderVlProv()">Automatic</button></div></div>
+      <span style="flex:1"></span>
+      <button class="btn" onclick="S.vl.vp.devs={};S.vl.vp.ends=new Set();renderVlProv()">Clear</button>
+      <button class="btn btn-primary" onclick="vlPreview(this)">Check and preview</button></div>
+      ${vp.mode === 'auto' ? `<div class="panel-body" style="border-top:1px solid var(--line)"><div class="alert info">Tick the devices the VLAN must reach (for example the core and the access switches), then <b>Find path</b>. NCM picks the trunk ports on every link between them from LLDP/CDP. Then tick the access ports on the edge devices.</div>
+        <div style="margin-top:12px;display:flex;gap:10px;align-items:center;flex-wrap:wrap"><span class="muted">${vp.ends.size} devices ticked</span><button class="btn btn-sm btn-primary" onclick="vlFindPath(this)" ${vp.ends.size < 2 ? 'disabled' : ''}>Find path</button></div></div>` : ''}
+    </div>
+    <div class="vl-grid">
+      <div class="panel" style="margin:0"><div class="panel-head" style="padding:12px 14px"><input class="input" placeholder="Search devices" value="${esc(vp.q)}" oninput="S.vl.vp.q=this.value;renderVlProv();this.focus();this.setSelectionRange(this.value.length,this.value.length)" id="vpSearch"></div>
+        <div class="vl-devs">${list.map(d => `<div class="vl-dev ${vp.active === d.id ? 'on' : ''}" onclick="S.vl.vp.active=${d.id};renderVlProv()">
+          ${vp.mode === 'auto' ? `<input type="checkbox" ${vp.ends.has(d.id) ? 'checked' : ''} ${d.provision ? '' : 'disabled'} onclick="event.stopPropagation();this.checked?S.vl.vp.ends.add(${d.id}):S.vl.vp.ends.delete(${d.id});renderVlProv()" style="width:17px;height:17px;accent-color:var(--signal)">` : ''}
+          ${vendorBadge(d)}<div class="meta"><b>${esc(d.hostname)}</b><small>${esc(VENDOR_NAMES[d.vendor] || d.vendor)}${d.site ? ', ' + esc(d.site) : ''}${!d.provision ? ', view only' : !d.has_backup ? ', no backup yet' : ''}</small></div>
+          ${count(d.id) ? `<span class="vl-count">${count(d.id)}</span>` : ''}</div>`).join('') || '<div class="empty">No devices</div>'}</div></div>
+      <div id="vpPorts">${vlPortsPanel()}</div>
+    </div>
+    <div id="vpOut"></div>`;
+}
+function vlPortsPanel() {
+  const vp = S.vl.vp, d = (S.vl.inv || []).find(x => x.id === vp.active);
+  if (!d) return '<div class="panel" style="margin:0"><div class="empty"><b>Pick a device</b>Its ports from the latest backup show here. Tick <b>Tagged</b> to pass the VLAN on a trunk or hybrid link, <b>Untagged</b> to put an access port in the VLAN.</div></div>';
+  if (!d.provision) return `<div class="panel" style="margin:0"><div class="empty"><b>${esc(d.hostname)}</b>VLAN changes are not available for ${esc(VENDOR_NAMES[d.vendor] || d.vendor)} yet.</div></div>`;
+  if (!d.has_backup) return `<div class="panel" style="margin:0"><div class="empty"><b>No backup yet</b>Back up ${esc(d.hostname)} first so NCM knows its ports.</div></div>`;
+  const sel = vlDevSel(d.id), vid = +vp.vlan;
+  const ports = d.ports.filter(p => !vp.trunksOnly || p.mode === 'trunk' || p.mode === 'hybrid' || p.neighbor);
+  const carriesNow = p => vid && ((p.mode === 'access' && p.access === vid) || ((p.mode === 'trunk' || p.mode === 'hybrid') && (p.allowed === 'all' || p.allowed.split(',').some(r => { const [a, b] = r.split('-').map(Number); return b ? vid >= a && vid <= b : vid === a; }))));
+  return `<div class="panel" style="margin:0"><div class="panel-head"><div><h3>${esc(d.hostname)}</h3><p>${d.ports.length} ports, backup ${esc(ago(d.backup_at))}${d.vlans[vid] !== undefined && vid ? `, VLAN ${vid} exists${d.vlans[vid] ? ' (' + esc(d.vlans[vid]) + ')' : ''}` : vid ? `, VLAN ${vid} will be created` : ''}</p></div>
+      <label class="check"><input type="checkbox" ${vp.trunksOnly ? 'checked' : ''} onchange="S.vl.vp.trunksOnly=this.checked;$('vpPorts').innerHTML=vlPortsPanel()">Uplinks and trunks only</label></div>
+    <div class="table-wrap" style="max-height:600px;overflow-y:auto"><table class="t vl-ports"><thead><tr><th>Tagged</th><th>Untagged</th><th>Port</th><th>Mode</th><th>VLANs now</th><th>Connected to</th><th>Description</th></tr></thead><tbody>
+    ${ports.map(p => { const t = sel.tagged.has(p.name), u = sel.untagged.has(p.name), canT = p.mode === 'trunk' || p.mode === 'hybrid', canU = p.mode === 'access' || p.mode === 'hybrid' || p.mode === 'other', now = carriesNow(p);
+      return `<tr class="${t || u ? 'sel' : ''}">
+      <td><input type="checkbox" ${t ? 'checked' : ''} ${canT && !now ? '' : 'disabled'} title="${canT ? (now ? 'Already carries this VLAN' : 'Add the VLAN to this ' + p.mode + ' port') : 'Not a trunk: NCM does not change port modes'}" onchange="vlTick(${d.id},'${jsq(p.name)}','tagged',this.checked)"></td>
+      <td><input type="checkbox" ${u ? 'checked' : ''} ${canU && !now ? '' : 'disabled'} title="${canU ? (now ? 'Already in this VLAN' : 'Put this port in the VLAN, untagged') : 'Trunk/routed: NCM does not change its untagged VLAN'}" onchange="vlTick(${d.id},'${jsq(p.name)}','untagged',this.checked)"></td>
+      <td><b class="mono" style="font-size:.86rem">${esc(p.name)}</b>${p.shutdown ? ' <span class="pill bad plain">shut</span>' : ''}${now ? ' <span class="pill ok plain">carries</span>' : ''}</td>
+      <td><span class="vl-mode ${p.mode}">${p.mode}</span></td>
+      <td class="mono" style="font-size:.8rem">${p.mode === 'access' ? p.access : p.mode === 'trunk' || p.mode === 'hybrid' ? esc(p.allowed || 'none') + (p.native ? ` <span class="muted">(native ${p.native})</span>` : '') : '—'}</td>
+      <td class="vl-nb">${p.neighbor ? `<b>${esc(p.neighbor.hostname)}</b> ${esc(p.neighbor.port)}` : ''}</td>
+      <td class="wrap" style="max-width:220px;color:var(--text-2)">${esc(p.desc || '')}</td></tr>`; }).join('')}
+    </tbody></table></div></div>`;
+}
+function vlTick(id, port, kind, on) {
+  const s = vlDevSel(id); on ? s[kind].add(port) : s[kind].delete(port);
+  const other = kind === 'tagged' ? 'untagged' : 'tagged'; if (on) s[other].delete(port);
+  renderVlProv();
+}
+async function vlFindPath(btn) {
+  await busy(btn, async () => {
+    try {
+      const r = await apiJSON('/api/vlans/path', { method:'POST', body: JSON.stringify({ endpoints: [...S.vl.vp.ends] }) });
+      r.links.forEach(l => { vlDevSel(l.a).tagged.add(vlPortName(l.a, l.a_port)); vlDevSel(l.b).tagged.add(vlPortName(l.b, l.b_port)); });
+      r.devices.forEach(id => vlDevSel(id));
+      toast(`Path: ${r.devices.length} devices, ${r.links.length} links${r.unreachable.length ? `, ${r.unreachable.length} not reachable over known links` : ''}`, r.unreachable.length ? 'info' : 'ok');
+      renderVlProv();
+    } catch (e) { toast(e.message, 'err'); }
+  });
+}
+function vlPortName(id, lldpName) {
+  const d = (S.vl.inv || []).find(x => x.id === id); if (!d) return lldpName;
+  const key = n => { n = (n || '').toLowerCase().replace(/\s/g, ''); const m = n.match(/^([a-z\-]+)(.*)$/); if (!m) return n;
+    const map = { gigabitethernet:'gi', ge:'gi', gi:'gi', tengigabitethernet:'te', te:'te', xgigabitethernet:'xge', xge:'xge', fastethernet:'fa', fa:'fa', ethernet:'eth', eth:'eth', et:'eth', e:'eth', 'port-channel':'po', po:'po', fortygigabitethernet:'fo', fo:'fo', hundredgige:'hu', hu:'hu', twentyfivegige:'twe', twe:'twe' };
+    return (map[m[1]] || m[1]) + m[2]; };
+  return (d.ports.find(p => key(p.name) === key(lldpName)) || {}).name || lldpName;
+}
+function vlPayload() {
+  const vp = S.vl.vp;
+  return { vlan: +vp.vlan, name: vp.name.trim(), mode: vp.mode,
+    devices: Object.entries(vp.devs).filter(([, s]) => s.tagged.size || s.untagged.size).map(([id, s]) => ({ id: +id, tagged: [...s.tagged], untagged: [...s.untagged] })) };
+}
+async function vlPreview(btn) {
+  const body = vlPayload();
+  if (!body.vlan) return toast('Enter a VLAN ID', 'info');
+  if (!body.devices.length) return toast('Tick at least one port', 'info');
+  await busy(btn, async () => {
+    try { S.vl.job = await apiJSON('/api/vlans/preview', { method:'POST', body: JSON.stringify(body) }); renderVlPreview(); $('vpOut').scrollIntoView({ block:'start' }); }
+    catch (e) { toast(e.message, 'err'); }
+  });
+}
+function renderVlPreview() {
+  const j = S.vl.job, order = { error: 0, warning: 1, info: 2 };
+  const checks = j.checks.slice().sort((a, b) => order[a.level] - order[b.level]);
+  const canPush = can('vlan.push') && S.vl.settings.write_enabled && j.ok && j.changes;
+  $('vpOut').innerHTML = `<div class="panel" style="margin-top:20px"><div class="panel-head"><div><h3>Preview: VLAN ${j.vlan}${j.name ? ' ' + esc(j.name) : ''}</h3>
+      <p>${j.ok ? `<b style="color:var(--link)">All checks passed.</b> ${j.changes} device${j.changes === 1 ? '' : 's'} will change.` : '<b style="color:var(--fault)">Fix the errors below before pushing.</b>'} Phase 1 creates the VLAN and adds it to trunks on every device, in parallel. Phase 2 sets access ports only after phase 1 worked everywhere.</p></div></div>
+    ${checks.length ? `<div class="panel-body">${checks.map(c => `<div class="vl-check"><span class="lv ${c.level}">${c.level}</span><div>${c.device ? `<b>${esc(c.device)}</b>: ` : ''}${esc(c.msg)}</div></div>`).join('')}</div>` : ''}
+    <div class="panel-body" style="border-top:1px solid var(--line)"><div class="vl-cmd">${j.devices.map(d => `<div style="border:1px solid var(--line);border-radius:12px;padding:14px">
+        <div class="dev">${vendorBadge(d)}<div><b>${esc(d.hostname)}</b><div class="sub">${d.creates_vlan ? 'creates the VLAN, ' : ''}${d.tagged.length} tagged, ${d.untagged.length} untagged</div></div></div>
+        ${d.commands.length ? `<div style="margin-top:10px;font-size:.8rem;font-weight:700;color:var(--muted)">Phase 1</div><pre>${esc(d.phase1.join('\n'))}</pre>
+          ${d.phase2.length ? `<div style="margin-top:8px;font-size:.8rem;font-weight:700;color:var(--muted)">Phase 2</div><pre>${esc(d.phase2.join('\n'))}</pre>` : ''}
+          <details style="margin-top:8px"><summary style="cursor:pointer;font-size:.84rem;color:var(--muted)">Rollback commands</summary><pre>${esc(d.rollback.join('\n'))}</pre></details>` : '<p class="muted" style="margin-top:8px">Nothing to change</p>'}
+      </div>`).join('')}</div></div>
+    <div class="panel-body" style="border-top:1px solid var(--line);display:flex;gap:12px;align-items:end;flex-wrap:wrap">
+      ${!can('vlan.push') ? '<span class="muted">An admin pushes VLAN changes.</span>' : !S.vl.settings.write_enabled ? '<span class="muted">Configuration changes are off. A Super Admin can turn them on at the top of this page.</span>' :
+        `<label class="f" style="width:240px">Type ${j.vlan} to confirm<input class="input mono" id="vpConfirm" autocomplete="off"></label>
+         <button class="btn btn-primary" ${canPush ? '' : 'disabled'} onclick="vlPush(this)">Push to ${j.changes} device${j.changes === 1 ? '' : 's'}</button>
+         <span class="muted" style="font-size:.84rem">Each device is backed up first and again after the change.</span>`}
+    </div></div><div id="vpResult"></div>`;
+}
+async function vlPush(btn) {
+  const j = S.vl.job, c = +$('vpConfirm').value;
+  if (c !== j.vlan) return toast(`Type ${j.vlan} to confirm`, 'info');
+  await busy(btn, async () => {
+    try { const r = await apiJSON(`/api/vlans/jobs/${j.job_id}/push`, { method:'POST', body: JSON.stringify({ confirm: c }) });
+      renderVlResult(r, 'vpResult'); toast(r.status === 'done' ? `VLAN ${j.vlan} passed` : 'Push finished with problems, see below', r.status === 'done' ? 'ok' : 'err');
+      S.vl.inv = await apiJSON('/api/vlans/inventory'); }
+    catch (e) { toast(e.message, 'err'); }
+  });
+}
+const VL_ST = { ok:['Done','ok'], skipped:['No change','plain'], failed:['Failed','bad'], verify_failed:['Check failed','warn'], phase1:['Trunks only','warn'], rolled_back:['Rolled back','info'], running:['Running','info'] };
+function renderVlResult(r, target) {
+  const rows = r.plan.devices.map(d => { const x = r.results[d.id] || {}, [t, c] = VL_ST[x.status] || ['—', 'plain'], rb = x.rollback;
+    return `<tr><td><div class="dev">${vendorBadge(d)}<b>${esc(d.hostname)}</b></div></td><td><span class="pill ${c}">${t}</span>${rb ? ` <span class="pill ${rb.status === 'ok' ? 'info' : 'bad'}">${rb.status === 'ok' ? 'Rolled back' : 'Rollback failed'}</span>` : ''}</td>
+      <td class="wrap" style="max-width:420px">${esc(x.error || x.note || rb?.error || '')}</td>
+      <td>${x.backup_before && x.backup_after ? `<button class="btn btn-sm" onclick="openDiffPair(${d.id},${x.backup_before},${x.backup_after})">${ico('diff')}Diff</button>` : ''}
+        ${x.output ? `<details><summary style="cursor:pointer;font-size:.8rem;color:var(--muted)">Output</summary><pre class="mono" style="font-size:.72rem;max-height:240px;overflow:auto;white-space:pre-wrap">${esc(x.output)}</pre></details>` : ''}</td></tr>`; }).join('');
+  const canRb = can('vlan.push') && ['done', 'failed', 'verify_failed'].includes(r.status);
+  $(target).innerHTML = `<div class="panel" style="margin-top:20px"><div class="panel-head"><div><h3>VLAN ${r.vlan}: ${esc((VL_ST[r.status === 'done' ? 'ok' : r.status] || [r.status])[0])}</h3><p>Change #${r.id} by ${esc(r.created_by || '')}${r.pushed_at ? ', ' + esc(fmt(r.pushed_at)) : ''}</p></div>
+      ${canRb ? `<div class="toolbar"><input class="input mono" id="rbConfirm${r.id}" placeholder="Type ${r.vlan}" style="width:130px"><button class="btn btn-danger" onclick="vlRollback(${r.id},${r.vlan},'${target}',this)">Roll back</button></div>` : ''}</div>
+    <div class="table-wrap"><table class="t"><thead><tr><th>Device</th><th>Result</th><th>Details</th><th></th></tr></thead><tbody>${rows}</tbody></table></div></div>`;
+}
+async function vlRollback(id, vlan, target, btn) {
+  const c = +$('rbConfirm' + id).value; if (c !== vlan) return toast(`Type ${vlan} to confirm the rollback`, 'info');
+  await busy(btn, async () => {
+    try { const r = await apiJSON(`/api/vlans/jobs/${id}/rollback`, { method:'POST', body: JSON.stringify({ confirm: c }) }); renderVlResult(r, target); toast('Rollback finished'); }
+    catch (e) { toast(e.message, 'err'); }
+  });
+}
+async function loadVlHist() {
+  try { const list = await apiJSON('/api/vlans/jobs');
+    $('vlHist').innerHTML = `<div class="panel"><div class="table-wrap"><table class="t"><thead><tr><th>When</th><th>VLAN</th><th>Mode</th><th>Devices</th><th>Result</th><th>By</th><th></th></tr></thead><tbody>
+      ${list.map(j => `<tr><td>${esc(fmt(j.pushed_at || j.created_at))}</td><td><b class="mono">${j.vlan}</b> ${esc(j.name || '')}</td><td>${esc(j.mode)}</td><td>${j.devices}</td>
+        <td><span class="pill ${(VL_ST[j.status === 'done' ? 'ok' : j.status] || ['', 'plain'])[1]}">${esc((VL_ST[j.status === 'done' ? 'ok' : j.status] || [j.status])[0])}</span></td><td>${esc(j.created_by || '')}</td>
+        <td class="right"><button class="btn btn-sm" onclick="vlOpenJob(${j.id})">Open</button></td></tr>`).join('') || '<tr><td colspan="7" class="empty">No VLAN changes pushed yet.</td></tr>'}
+      </tbody></table></div></div><div id="vlJob"></div>`;
+  } catch (e) { $('vlHist').innerHTML = `<div class="alert bad">${esc(e.message)}</div>`; }
+}
+async function vlOpenJob(id) { try { renderVlResult(await apiJSON('/api/vlans/jobs/' + id), 'vlJob'); $('vlJob').scrollIntoView({ block:'start' }); } catch (e) { toast(e.message, 'err'); } }
+
 // ───────────── roadmap ─────────────
 function renderRoadmap() {
   const items = [
-    ['VLAN path map','See where a VLAN travels: every device and port that carries it, trunk or access, drawn as a map from the backed-up configs, with gaps where the VLAN is missing on a link.'],
-    ['VLAN provisioning','Create a VLAN once and push it along a chosen path: VLAN database, trunk allowed lists and access ports on every device, with a preview, approval and rollback.'],
     ['Bulk command runner','Run approved commands across device groups, with live job status and logs.'],
     ['Configuration rollback','Push a known-good backup back to a device after pre-checks and approval.'],
     ['Compliance policies','Required and forbidden config lines per vendor, with drift reports.'],
@@ -3281,7 +3553,7 @@ function renderRoadmap() {
     ['Change alerts','Slack, Teams, WhatsApp or webhook messages when a config changes or a backup fails.'],
     ['Google sign-in','Sign in to NCM with Google accounts, restricted to your domain.'],
   ];
-  $('roadmap').innerHTML = items.map(([h, p], i) => `<div class="road-item"><h4>${esc(h)}${i < 2 ? ' <span class="pill info plain">Next</span>' : ''}</h4><p>${esc(p)}</p></div>`).join('');
+  $('roadmap').innerHTML = items.map(([h, p]) => `<div class="road-item"><h4>${esc(h)}</h4><p>${esc(p)}</p></div>`).join('');
 }
 
 // ───────────── theme, keys, boot ─────────────

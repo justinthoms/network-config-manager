@@ -1,5 +1,16 @@
 # Changelog
 
+## 2.5.0 (December 2026)
+
+**Added: VLANs page** (new tab)
+- **VLAN map:** pick a VLAN and see which devices and ports carry it (tagged or untagged), read from the latest backups, drawn over the links NCM discovers with LLDP/CDP. A link where only one end carries the VLAN is shown as a red gap.
+- **Pass a VLAN (beta):** create a VLAN and carry it through the network in **Manual** mode (pick devices, then tick ports as Tagged or Untagged next to each port's mode, current VLANs, LLDP neighbour and description) or **Automatic** mode (tick the devices it must reach; NCM finds the path over known links and ticks the trunk ports on both ends of every link).
+- Works across vendors in one change: Cisco IOS/IOS-XE, NX-OS, Arista, Ruijie, Huawei, H3C/Comware, Juniper (EX/QFX, ELS), HPE Aruba CX and OS-Switch. Each device gets its own syntax; Huawei and H3C **hybrid** ports use hybrid commands and keep their PVID.
+- **Checks before anything is sent:** VLAN ID range and Cisco reserved VLANs, port modes, access port moving from another VLAN, shut-down ports, both ends of every link, a VLAN that stops at a device outside the plan, **VTP client** (refused) and VTP server (warned), **MST** VLAN-to-instance mapping that differs between devices.
+- **No disruption by design:** VLANs are only *added* to trunk allowed lists (never replaced); NCM never changes a port's mode, native VLAN/PVID or shutdown state. **Phase 1** creates the VLAN and adds it to trunks/hybrids on every device in parallel; **phase 2** sets access ports only after phase 1 worked everywhere.
+- **Safe push:** configuration changes are off until a Super Admin turns them on; every push needs a fresh re-check, the VLAN ID typed to confirm, a backup before and after each device, verification against the new backup, and one-click **rollback** with the generated undo commands. Every step is in the audit log. History tab lists past changes with diffs.
+- New permissions: `vlan.view` (all roles), `vlan.plan` (operator and above), `vlan.push` (admin and super admin), `vlan.manage` (super admin).
+
 ## 2.4.2 (November 2026)
 
 **Added**
