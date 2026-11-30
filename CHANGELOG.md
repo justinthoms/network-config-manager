@@ -11,6 +11,12 @@
 - **Safe push:** configuration changes are off until a Super Admin turns them on; every push needs a fresh re-check, the VLAN ID typed to confirm, a backup before and after each device, verification against the new backup, and one-click **rollback** with the generated undo commands. Every step is in the audit log. History tab lists past changes with diffs.
 - New permissions: `vlan.view` (all roles), `vlan.plan` (operator and above), `vlan.push` (admin and super admin), `vlan.manage` (super admin).
 
+**Faster backups**
+- **Back up all devices** now runs on the server with a pool of parallel SSH sessions (default 16 at a time, `BACKUP_CONCURRENCY` in `.env`, 1-64) and shows live progress, instead of three at a time from the browser. 100 devices at about 10 s each take roughly a minute instead of several.
+- Scheduled backups that fall due together also run side by side, up to the same limit.
+- Each backup is quicker: Netmiko's fast mode is on, Cisco and Arista paging no longer waits on fixed timers, and Arista's config read returns when the prompt does. A device that fails in fast mode is retried once in Netmiko's careful mode (not on a wrong password).
+- SQLite runs in WAL mode with a busy timeout, so parallel backups do not hit "database is locked".
+
 ## 2.4.2 (November 2026)
 
 **Added**

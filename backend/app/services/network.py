@@ -20,7 +20,7 @@ def _protocol(device) -> str:
     return p if p in PROTOCOLS else "ssh"
 
 
-def netmiko_params(device) -> dict:
+def netmiko_params(device, fast: bool = True) -> dict:
     """Connection kwargs for Netmiko, for SSH or Telnet. One place, so every
     code path (test, backup, live commands) connects the same way."""
     vendor = (device.vendor or "").lower()
@@ -33,7 +33,16 @@ def netmiko_params(device) -> dict:
     pw = decrypt_secret(device.password_encrypted)
     return dict(device_type=device_type, host=device.management_ip, username=device.username,
                 password=pw, secret=pw, port=port,
-                timeout=30, conn_timeout=30, auth_timeout=30, banner_timeout=30, fast_cli=False)
+                timeout=30, conn_timeout=15, auth_timeout=20, banner_timeout=20, fast_cli=fast,
+                global_delay_factor=1 if fast else 2)
+
+
+def _paging_off(conn):
+    """'terminal length 0' waiting for the prompt (fast), with the old timing read as fallback."""
+    try:
+        conn.send_command("terminal length 0", expect_string=r"[>#]\s*$", read_timeout=10)
+    except Exception:
+        conn.send_command_timing("terminal length 0", read_timeout=10)
 
 
 def prepare_session(conn, vendor: str):
@@ -53,7 +62,7 @@ def prepare_session(conn, vendor: str):
         except Exception:
             pass
     if vendor in _ENABLE_VENDORS:
-        conn.send_command_timing("terminal length 0", read_timeout=10)
+        _paging_off(conn)
     for cmd in (spec.paging if spec else ()):
         try:
             conn.send_command_timing(cmd, read_timeout=10)

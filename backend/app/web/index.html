@@ -1433,25 +1433,21 @@ function renderActivity(rows) {
   svg.setAttribute('viewBox', `0 0 ${W} ${H}`); svg.innerHTML = g;
 }
 async function backupAll(btn) {
-  const list = S.devices.filter(d => d.enabled);
-  if (!list.length) return toast('No enabled devices', 'info');
-  if (!confirm(`Back up all ${list.length} enabled devices now?`)) return;
+  const n = S.devices.filter(d => d.enabled).length;
+  if (!n) return toast('No enabled devices', 'info');
+  if (!confirm(`Back up all ${n} enabled devices now? NCM runs several at the same time on the server.`)) return;
   const html = btn.innerHTML; btn.disabled = true;
-  let done = 0, ok = 0, failed = 0, changed = 0; const queue = [...list];
-  const update = () => btn.innerHTML = `<span class="spin"></span> ${done} / ${list.length}`;
-  update();
-  async function worker() {
-    while (queue.length) {
-      const d = queue.shift();
-      try { const r = await apiJSON(`/api/backups/${d.id}/run`, { method:'POST' }); r.success ? (ok++, r.changed && changed++) : failed++; }
-      catch (_) { failed++; }
-      done++; update();
+  try {
+    let run = await apiJSON('/api/backups/run-all', { method:'POST', body: JSON.stringify({}) });
+    const id = run.id;
+    while (!run.finished_at) {
+      btn.innerHTML = `<span class="spin"></span> ${run.done} / ${run.total}`;
+      await new Promise(r => setTimeout(r, 1000));
+      run = await apiJSON('/api/backups/run-all/' + id);
     }
-  }
-  await Promise.all([worker(), worker(), worker()]);
-  btn.disabled = false; btn.innerHTML = html;
-  toast(`${ok} backed up, ${changed} changed${failed ? `, ${failed} failed` : ''}`, failed ? 'err' : 'ok');
-  loadSummary();
+    toast(`${run.ok} backed up, ${run.changed} changed${run.failed ? `, ${run.failed} failed` : ''} in ${run.seconds} s (${run.workers} at a time)`, run.failed ? 'err' : 'ok');
+  } catch (e) { if (e.message !== 'Unauthorized') toast(e.message, 'err'); }
+  finally { btn.disabled = false; btn.innerHTML = html; loadSummary(); }
 }
 function jumpDevice(h) { showPage('devices'); $('deviceSearch').value = h; S.site = ''; renderDevices(); }
 

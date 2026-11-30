@@ -18,7 +18,12 @@ from app.services.backup import run_backup
 
 logger = logging.getLogger("ncm.scheduler")
 
+from apscheduler.executors.pool import ThreadPoolExecutor as _Pool  # noqa: E402
+from app.services.bulk import concurrency as _concurrency  # noqa: E402
+
+# Scheduled backups that fall due together run side by side, up to BACKUP_CONCURRENCY.
 scheduler = BackgroundScheduler(
+    executors={"default": _Pool(max(_concurrency(), 4))},
     job_defaults={"coalesce": True, "max_instances": 1, "misfire_grace_time": 300}
 )
 
