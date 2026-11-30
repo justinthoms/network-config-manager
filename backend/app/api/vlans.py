@@ -71,6 +71,7 @@ def get_settings(db: Session = Depends(get_db), user=Depends(require_permission(
 
 @router.put("/settings")
 def put_settings(data: SettingsIn, db: Session = Depends(get_db), user=Depends(require_permission("vlan.manage"))):
+    _super_admin_only(user)
     if data.write_enabled is not None:
         store.set(db, vlanops.K_WRITE, "1" if data.write_enabled else "0")
     if data.lldp_auto is not None:
@@ -98,13 +99,13 @@ def vlan_map(vid: int, db: Session = Depends(get_db), user=Depends(require_permi
 
 
 @router.post("/discover")
-def discover(db: Session = Depends(get_db), user=Depends(require_permission("vlan.plan"))):
+def discover(db: Session = Depends(get_db), user=Depends(require_permission("vlan.discover"))):
     from app.core.rbac import has_permission
     data = vlanops.discover(db, user)
     record_audit(db, user, "VLAN_DISCOVER", "system", "lldp", details=f"links={len(data['links'])}")
     auto = None
     if (data.get("lldp_off") and store.get(db, vlanops.K_LLDP_AUTO, "0") == "1" and vlanops.write_enabled(db)
-            and has_permission(user.role, "vlan.push")):
+            and user.role == "super_admin" and has_permission(user.role, "vlan.push")):
         auto = vlanops.lldp_enable(db, user, [x["id"] for x in data["lldp_off"]])
         if auto["ok"]:
             vlanops.rediscover_later()
@@ -113,6 +114,7 @@ def discover(db: Session = Depends(get_db), user=Depends(require_permission("vla
 
 @router.post("/lldp/enable")
 def lldp_enable(data: LldpIn, db: Session = Depends(get_db), user=Depends(require_permission("vlan.push"))):
+    _super_admin_only(user)
     if not vlanops.write_enabled(db):
         raise HTTPException(403, "Configuration changes are turned off. A Super Admin can turn them on in VLANs.")
     if data.confirm.strip().upper() != "LLDP":
@@ -164,7 +166,13 @@ def job(jid: int, db: Session = Depends(get_db), user=Depends(require_permission
     return _job_out(j)
 
 
-def _guard(db, j, data):
+def _super_admin_only(user):
+    if getattr(user, "role", None) != "super_admin":
+        raise HTTPException(403, "Only a Super Admin can change device configuration")
+
+
+def _guard(db, j, data, user):
+    _super_admin_only(user)
     if not j:
         raise HTTPException(404, "Job not found")
     if not vlanops.write_enabled(db):
@@ -176,7 +184,7 @@ def _guard(db, j, data):
 @router.post("/jobs/{jid}/push")
 def push(jid: int, data: ConfirmIn, db: Session = Depends(get_db), user=Depends(require_permission("vlan.push"))):
     j = db.get(VlanJob, jid)
-    _guard(db, j, data)
+    _guard(db, j, data, user)
     if j.status != "preview":
         raise HTTPException(400, "This plan was already pushed. Make a new preview.")
     p = json.loads(j.preview)
@@ -197,7 +205,7 @@ def push(jid: int, data: ConfirmIn, db: Session = Depends(get_db), user=Depends(
 @router.post("/jobs/{jid}/rollback")
 def rollback(jid: int, data: ConfirmIn, db: Session = Depends(get_db), user=Depends(require_permission("vlan.push"))):
     j = db.get(VlanJob, jid)
-    _guard(db, j, data)
+    _guard(db, j, data, user)
     if j.status not in ("done", "failed", "verify_failed"):
         raise HTTPException(400, "Only a pushed change can be rolled back")
     record_audit(db, user, "VLAN_JOB_ROLLBACK", "vlan", j.vlan_id, details=f"job {j.id}")

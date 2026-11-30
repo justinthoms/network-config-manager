@@ -117,6 +117,27 @@ def test_link_check_warns_when_far_end_missing(client, super_admin, lab):
     assert sorted(p["devices"]) == sorted(lab.values()) and len(p["links"]) == 1
 
 
+def test_only_super_admin_changes_the_network(client, super_admin, make_user, lab):
+    from app.core.rbac import has_permission
+    for role in ("admin", "operator", "viewer"):
+        assert not has_permission(role, "vlan.push") and not has_permission(role, "vlan.plan") and not has_permission(role, "vlan.manage")
+    assert has_permission("super_admin", "vlan.push") and has_permission("admin", "vlan.discover")
+    _, adm = make_user("admin")
+    assert client.post("/api/vlans/preview", headers=adm, json=_plan(lab)).status_code == 403
+    assert client.put("/api/vlans/settings", headers=adm, json={"write_enabled": True}).status_code == 403
+    assert client.post("/api/vlans/lldp/enable", headers=adm, json={"device_ids": [lab["CORE-1"]], "confirm": "LLDP"}).status_code == 403
+    client.put("/api/vlans/settings", headers=super_admin, json={"write_enabled": True})
+    job = client.post("/api/vlans/preview", headers=super_admin, json=_plan(lab)).json()["job_id"]
+    assert client.post(f"/api/vlans/jobs/{job}/push", headers=adm, json={"confirm": 300}).status_code == 403
+    assert client.post(f"/api/vlans/jobs/{job}/rollback", headers=adm, json={"confirm": 300}).status_code == 403
+    me = client.get("/api/auth/me", headers=adm).json()
+    assert "vlan.push" not in me.get("permissions", []) and "vlan.view" in me.get("permissions", [])
+    # the push engine itself refuses too
+    class U: role = "admin"; username = "x"
+    with pytest.raises(PermissionError):
+        vlanops.lldp_enable(None, U(), [lab["CORE-1"]])
+
+
 def test_push_guard_permissions_and_confirm(client, super_admin, make_user, lab):
     job = client.post("/api/vlans/preview", headers=super_admin, json=_plan(lab)).json()["job_id"]
     assert client.post(f"/api/vlans/jobs/{job}/push", headers=super_admin, json={"confirm": 300}).status_code == 403   # writes off
