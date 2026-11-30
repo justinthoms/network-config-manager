@@ -41,6 +41,7 @@ class PlanIn(BaseModel):
     vlan: int
     name: str = Field(default="", max_length=32)
     mode: str = Field(default="manual", pattern="^(manual|auto)$")
+    stp_root: int | None = None
     devices: list[DevicePlan] = Field(min_length=1, max_length=100)
 
 
@@ -84,6 +85,12 @@ def put_settings(data: SettingsIn, db: Session = Depends(get_db), user=Depends(r
 @router.get("/inventory")
 def inventory(db: Session = Depends(get_db), user=Depends(require_permission("vlan.view"))):
     return vlanops.inventory(db)
+
+
+@router.get("/network")
+def network(db: Session = Depends(get_db), user=Depends(require_permission("vlan.view"))):
+    """STP modes, MST regions (and splits), MPLS PE/P routers and VXLAN devices found in the backups."""
+    return vlanops.network_overview(db)
 
 
 @router.get("/list")
@@ -189,7 +196,7 @@ def push(jid: int, data: ConfirmIn, db: Session = Depends(get_db), user=Depends(
         raise HTTPException(400, "This plan was already pushed. Make a new preview.")
     p = json.loads(j.preview)
     # re-check against the newest backups: something may have changed since the preview
-    fresh = vlanops.plan(db, {"vlan": p["vlan"], "name": p["name"],
+    fresh = vlanops.plan(db, {"vlan": p["vlan"], "name": p["name"], "stp_root": (p.get("stp") or {}).get("chosen_root"),
                               "devices": [{"id": d["id"], "tagged": d["tagged"], "untagged": d["untagged"]} for d in p["devices"]]})
     if not fresh["ok"]:
         raise HTTPException(409, "The plan no longer passes the checks: " + "; ".join(c["msg"] for c in fresh["checks"] if c["level"] == "error")[:400])

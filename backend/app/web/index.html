@@ -3383,8 +3383,21 @@ function renderVlMapShell() {
       <label class="f" style="width:220px">VLAN ID<input class="input mono" id="vlMapId" list="vlKnown" value="${esc(S.vl.vid)}" placeholder="e.g. 300" onkeydown="if(event.key==='Enter')vlShowMap()"></label><datalist id="vlKnown">${opts}</datalist>
       <button class="btn btn-primary" onclick="vlShowMap()">Show map</button>
       <span class="muted" style="font-size:.86rem">${S.vl.list.length} VLANs found in the latest backups</span></div></div>
-    <div id="vlMapOut"></div>`;
+    <div id="vlNet"></div><div id="vlMapOut"></div>`;
+  vlNetOverview();
   if (S.vl.vid) vlShowMap();
+}
+const STP_LABEL = { pvst:'PVST+', 'rapid-pvst':'Rapid-PVST', mstp:'MSTP', rstp:'RSTP', stp:'STP', none:'STP off' };
+async function vlNetOverview() {
+  let o; try { o = await apiJSON('/api/vlans/network'); } catch (_) { return; }
+  const chips = [];
+  Object.entries(o.stp).forEach(([m, hs]) => chips.push(`<span class="pill plain" title="${esc(hs.join(', '))}">${esc(STP_LABEL[m] || m)}: ${hs.length}</span>`));
+  o.regions.forEach(r => chips.push(`<span class="pill ${r.consistent ? 'info' : 'bad'} plain" title="${esc(r.groups.map(g => g.join(', ')).join(' | '))}">MST region ${esc(r.name)}: ${r.devices}${r.consistent ? '' : ', not consistent'}</span>`));
+  if (o.mpls.pe.length || o.mpls.p.length) chips.push(`<span class="pill plain" style="color:#6d28d9" title="${esc([...o.mpls.pe, ...o.mpls.p].join(', '))}">MPLS: ${o.mpls.pe.length} PE, ${o.mpls.p.length} P</span>`);
+  if (o.vxlan.length) chips.push(`<span class="pill plain" title="${esc(o.vxlan.join(', '))}">VXLAN: ${o.vxlan.length}</span>`);
+  const bad = o.regions.filter(r => !r.consistent);
+  $('vlNet').innerHTML = chips.length ? `<div class="panel"><div class="panel-body" style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><b>Network</b><span class="muted" style="font-size:.86rem">found in the backups:</span>${chips.join('')}
+    ${bad.length ? `<div class="alert bad" style="width:100%;margin-top:8px">MST region ${bad.map(r => `<b>${esc(r.name)}</b>`).join(', ')} differs between switches (name, revision or VLAN mapping), so they act as separate regions: ${bad.map(r => r.groups.map(g => esc(g.join(', '))).join(' / ')).join('; ')}.</div>` : ''}</div></div>` : '';
 }
 async function vlShowMap() {
   const vid = +$('vlMapId').value; if (!vid) return;
@@ -3403,20 +3416,22 @@ function renderVlMap(m) {
   const W = 1200, RH = 150, NW = 190, pos = {};
   Object.entries(rows).forEach(([l, list]) => list.forEach((n, i) => { pos[n.id] = [((i + 1) * W) / (list.length + 1), 60 + l * RH]; }));
   const H = 60 + Math.max(...Object.keys(rows).map(Number), 0) * RH + 70;
-  const col = { carried: 'var(--link)', gap: 'var(--fault)', none: 'var(--line-2)' };
+  const col = { carried: 'var(--link)', gap: 'var(--fault)', none: 'var(--line-2)', routed: '#7c3aed' };
   const edges = m.links.filter(l => pos[l.a] && pos[l.b]).map(l => { const [x1, y1] = pos[l.a], [x2, y2] = pos[l.b];
     return `<g><title>${esc(l.a_name)} ${esc(l.a_port)} to ${esc(l.b_name)} ${esc(l.b_port)}: ${l.state === 'carried' ? 'both ends carry the VLAN' : l.state === 'gap' ? 'only one end carries the VLAN' : 'not carried'}</title>
-      <line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${col[l.state]}" stroke-width="${l.state === 'none' ? 2 : 5}" ${l.state === 'gap' ? 'stroke-dasharray="10 7"' : ''} stroke-linecap="round"/></g>`; }).join('');
+      <line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${col[l.state]}" stroke-width="${l.state === 'none' ? 2 : l.state === 'routed' ? 3 : 5}" ${l.state === 'gap' ? 'stroke-dasharray="10 7"' : l.state === 'routed' ? 'stroke-dasharray="2 7"' : ''} stroke-linecap="round"/>
+      ${l.state === 'routed' ? `<text x="${(x1 + x2) / 2 + 6}" y="${(y1 + y2) / 2 - 6}" font-size="11" font-weight="700" style="fill:#7c3aed">routed / MPLS</text>` : ''}</g>`; }).join('');
   const boxes = nodes.map(n => { const [x, y] = pos[n.id], on = n.ports.length || n.in_db, spec = vendorSpec(n.vendor);
     return `<g><title>${esc(n.hostname)}: ${n.ports.length} ports carry VLAN ${m.vlan}${n.in_db ? '' : ', not in the VLAN database'}</title>
       <rect x="${x - NW / 2}" y="${y - 28}" width="${NW}" height="56" rx="12" fill="var(--surface)" stroke="${on ? 'var(--link)' : 'var(--line-2)'}" stroke-width="${on ? 3 : 1.5}"/>
       <rect x="${x - NW / 2 + 10}" y="${y - 16}" width="32" height="32" rx="8" fill="${esc(spec?.color || '#667085')}"/>
       <text x="${x - NW / 2 + 26}" y="${y + 5}" text-anchor="middle" font-size="12" font-weight="800" fill="#fff" style="fill:#fff">${esc(spec?.short || '?')}</text>
       <text x="${x - NW / 2 + 52}" y="${y - 3}" font-size="14" font-weight="700">${esc(n.hostname.length > 16 ? n.hostname.slice(0, 15) + '…' : n.hostname)}</text>
-      <text x="${x - NW / 2 + 52}" y="${y + 15}" font-size="12" style="fill:var(--muted)">${on ? n.ports.length + ' ports' : 'not carried'}</text></g>`; }).join('');
+      <text x="${x - NW / 2 + 52}" y="${y + 15}" font-size="12" style="fill:var(--muted)">${on ? n.ports.length + ' ports' : 'not carried'}${n.net?.stp ? ', ' + esc(STP_LABEL[n.net.stp] || n.net.stp) : ''}</text>
+      ${n.net?.mpls ? `<rect x="${x + NW / 2 - 34}" y="${y - 38}" width="34" height="20" rx="6" fill="#7c3aed"/><text x="${x + NW / 2 - 17}" y="${y - 24}" text-anchor="middle" font-size="11" font-weight="800" style="fill:#fff">${n.net.mpls.toUpperCase()}</text>` : ''}</g>`; }).join('');
   $('vlMapOut').innerHTML = `<div class="panel"><div class="panel-head"><div><h3>VLAN ${m.vlan}${carrying.find(n => n.name) ? ' ' + esc(carrying.find(n => n.name).name) : ''}</h3>
       <p>${carrying.length} of ${nodes.length} devices carry it${gaps.length ? `, <b style="color:var(--fault)">${gaps.length} link${gaps.length > 1 ? 's' : ''} with a gap</b>` : ''}. From the latest backups${m.links_at ? '; links from LLDP ' + esc(ago(m.links_at)) : ''}.</p></div>
-      <div class="vl-legend"><span><i style="background:var(--link)"></i>Both ends carry</span><span><i style="background:var(--fault)"></i>Gap: one end only</span><span><i style="background:var(--line-2)"></i>Not carried</span></div></div>
+      <div class="vl-legend"><span><i style="background:var(--link)"></i>Both ends carry</span><span><i style="background:var(--fault)"></i>Gap: one end only</span><span><i style="background:var(--line-2)"></i>Not carried</span><span><i style="background:#7c3aed"></i>Routed / MPLS</span></div></div>
       <div class="panel-body" style="overflow-x:auto">${m.links.length ? '' : '<div class="alert info" style="margin-bottom:12px">No links known yet. Click <b>Discover links</b> so NCM can draw how devices connect.</div>'}
       <svg class="vl-map" viewBox="0 0 ${W} ${H}" style="min-width:760px">${edges}${boxes}</svg></div></div>
     <div class="panel"><div class="panel-head"><h3>Ports carrying VLAN ${m.vlan}</h3></div><div class="table-wrap"><table class="t"><thead><tr><th>Device</th><th>Ports</th></tr></thead><tbody>
@@ -3434,8 +3449,9 @@ function renderVlProv() {
       <label class="f" style="width:150px">VLAN ID<input class="input mono" id="vpId" value="${esc(vp.vlan)}" placeholder="2-4094" oninput="S.vl.vp.vlan=this.value"></label>
       <label class="f" style="width:240px">Name<input class="input" id="vpName" value="${esc(vp.name)}" placeholder="e.g. CCTV" maxlength="32" oninput="S.vl.vp.name=this.value"></label>
       <div><label class="f">Mode</label><div class="seg" id="vpMode" style="margin-top:6px"><button class="${vp.mode === 'manual' ? 'on' : ''}" onclick="S.vl.vp.mode='manual';renderVlProv()">Manual</button><button class="${vp.mode === 'auto' ? 'on' : ''}" onclick="S.vl.vp.mode='auto';renderVlProv()">Automatic</button></div></div>
+      ${vlRootSelect()}
       <span style="flex:1"></span>
-      <button class="btn" onclick="S.vl.vp.devs={};S.vl.vp.ends=new Set();renderVlProv()">Clear</button>
+      <button class="btn" onclick="S.vl.vp.devs={};S.vl.vp.ends=new Set();S.vl.vp.stpRoot='';renderVlProv()">Clear</button>
       <button class="btn btn-primary" onclick="vlPreview(this)">Check and preview</button></div>
       ${vp.mode === 'auto' ? `<div class="panel-body" style="border-top:1px solid var(--line)"><div class="alert info">Tick the devices the VLAN must reach (for example the core and the access switches), then <b>Find path</b>. NCM picks the trunk ports on every link between them from LLDP/CDP. Then tick the access ports on the edge devices.</div>
         <div style="margin-top:12px;display:flex;gap:10px;align-items:center;flex-wrap:wrap"><span class="muted">${vp.ends.size} devices ticked</span><button class="btn btn-sm btn-primary" onclick="vlFindPath(this)" ${vp.ends.size < 2 ? 'disabled' : ''}>Find path</button></div></div>` : ''}
@@ -3449,6 +3465,13 @@ function renderVlProv() {
       <div id="vpPorts">${vlPortsPanel()}</div>
     </div>
     <div id="vpOut"></div>`;
+}
+function vlRootSelect() {
+  const vp = S.vl.vp, inv = S.vl.inv || [];
+  const pv = inv.filter(d => vp.devs[d.id] && ['pvst', 'rapid-pvst'].includes(d.net?.stp) && ['cisco','cisco_nxos','arista','ruijie','dell_os10'].includes(d.vendor));
+  if (!pv.length) return '';
+  return `<label class="f" style="width:230px">STP root for this VLAN<select class="input" onchange="S.vl.vp.stpRoot=this.value">
+    <option value="">Leave as it is</option>${pv.map(d => `<option value="${d.id}" ${String(vp.stpRoot) === String(d.id) ? 'selected' : ''}>${esc(d.hostname)}${d.net.root_prio != null ? ' (priority ' + d.net.root_prio + ')' : ''}</option>`).join('')}</select></label>`;
 }
 function vlPortsPanel() {
   const vp = S.vl.vp, d = (S.vl.inv || []).find(x => x.id === vp.active);
@@ -3483,7 +3506,8 @@ async function vlFindPath(btn) {
       const r = await apiJSON('/api/vlans/path', { method:'POST', body: JSON.stringify({ endpoints: [...S.vl.vp.ends] }) });
       r.links.forEach(l => { vlDevSel(l.a).tagged.add(vlPortName(l.a, l.a_port)); vlDevSel(l.b).tagged.add(vlPortName(l.b, l.b_port)); });
       r.devices.forEach(id => vlDevSel(id));
-      toast(`Path: ${r.devices.length} devices, ${r.links.length} links${r.unreachable.length ? `, ${r.unreachable.length} not reachable over known links` : ''}`, r.unreachable.length ? 'info' : 'ok');
+      const gaps = r.mpls_gaps || [];
+      toast(`Path: ${r.devices.length} devices, ${r.links.length} L2 links${r.unreachable.length ? `, ${r.unreachable.length} not reachable over known links` : ''}${gaps.length ? `. The path crosses a routed/MPLS core between ${gaps.map(g => g.from_name + ' and ' + g.to_name).join(', ')}: the VLAN is set up on both sides; joining them needs an L2VPN on the PEs (NCM 2.7)` : ''}`, r.unreachable.length || gaps.length ? 'info' : 'ok');
       renderVlProv();
     } catch (e) { toast(e.message, 'err'); }
   });
@@ -3497,7 +3521,7 @@ function vlPortName(id, lldpName) {
 }
 function vlPayload() {
   const vp = S.vl.vp;
-  return { vlan: +vp.vlan, name: vp.name.trim(), mode: vp.mode,
+  return { vlan: +vp.vlan, name: vp.name.trim(), mode: vp.mode, stp_root: vp.stpRoot ? +vp.stpRoot : null,
     devices: Object.entries(vp.devs).filter(([, s]) => s.tagged.size || s.untagged.size).map(([id, s]) => ({ id: +id, tagged: [...s.tagged], untagged: [...s.untagged] })) };
 }
 async function vlPreview(btn) {
@@ -3514,7 +3538,7 @@ function renderVlPreview() {
   const checks = j.checks.slice().sort((a, b) => order[a.level] - order[b.level]);
   const canPush = can('vlan.push') && S.vl.settings.write_enabled && j.ok && j.changes;
   $('vpOut').innerHTML = `<div class="panel" style="margin-top:20px"><div class="panel-head"><div><h3>Preview: VLAN ${j.vlan}${j.name ? ' ' + esc(j.name) : ''}</h3>
-      <p>${j.ok ? `<b style="color:var(--link)">All checks passed.</b> ${j.changes} device${j.changes === 1 ? '' : 's'} will change.` : '<b style="color:var(--fault)">Fix the errors below before pushing.</b>'} Phase 1 creates the VLAN and adds it to trunks on every device, in parallel. Phase 2 sets access ports only after phase 1 worked everywhere.</p></div></div>
+      <p>${j.ok ? `<b style="color:var(--link)">All checks passed.</b> ${j.changes} device${j.changes === 1 ? '' : 's'} will change.` : '<b style="color:var(--fault)">Fix the errors below before pushing.</b>'} Phase 1 creates the VLAN and adds it to trunks on every device, in parallel. Phase 2 sets access ports only after phase 1 worked everywhere.${j.stp?.modes?.length ? ` Spanning tree here: ${j.stp.modes.map(m => esc(STP_LABEL[m] || m)).join(', ')}.` : ''}</p></div></div>
     ${checks.length ? `<div class="panel-body">${checks.map(c => `<div class="vl-check"><span class="lv ${c.level}">${c.level}</span><div>${c.device ? `<b>${esc(c.device)}</b>: ` : ''}${esc(c.msg)}</div></div>`).join('')}</div>` : ''}
     <div class="panel-body" style="border-top:1px solid var(--line)"><div class="vl-cmd">${j.devices.map(d => `<div style="border:1px solid var(--line);border-radius:12px;padding:14px">
         <div class="dev">${vendorBadge(d)}<div><b>${esc(d.hostname)}</b><div class="sub">${d.creates_vlan ? 'creates the VLAN, ' : ''}${d.tagged.length} tagged, ${d.untagged.length} untagged</div></div></div>

@@ -1,5 +1,24 @@
 # Changelog
 
+## 2.6.0 (December 2026)
+
+NCM is used on very different networks, so the VLAN features now find out what kind of network each device is part of, from its backup, and adapt. Nobody has to tell NCM.
+
+**Added**
+- **Network detection** for every device: spanning tree mode (PVST+, Rapid-PVST, MSTP, RSTP, STP, off; vendor defaults when the config does not say, none on routers without switch ports), **MST region** (name, revision, VLAN-to-instance mapping, compared across vendors: Cisco, Arista, Huawei, H3C, Juniper, Aruba, ProCurve), bridge priorities per VLAN or instance, **MPLS** (LDP, segment routing, RSVP) with **PE / P** role and the L2VPN types in use (VPWS, VPLS, EVPN), and **VXLAN**.
+- VLANs page: a **Network** strip with what was found (STP modes, MST regions, MPLS PE/P, VXLAN), and a red alert when an MST region is configured differently on some switches (they act as separate regions).
+- VLAN map: routed / MPLS links are drawn in purple, nodes show their STP mode and a PE/P badge.
+- **Spanning tree checks** when passing a VLAN:
+  - PVST / Rapid-PVST: warns when no device is set as root for the new VLAN (root would be elected by lowest MAC) and suggests the device that is root for the other VLANs. Pick an **STP root** in the form and NCM adds `spanning-tree vlan <id> priority <p>` (Cisco, NX-OS, Ruijie, Dell; `vlan-id` on Arista) with its rollback.
+  - MSTP: says which instance the VLAN lands in and that no region change is needed, or warns when the instance or the region differs between devices.
+  - Mixed PVST and MST in one plan, and devices with spanning tree off, are flagged.
+- **MPLS-aware paths:** Automatic mode builds the path over L2 links only. When the devices are joined only through a routed / MPLS core, NCM sets the VLAN up on both sides and reports the gap ("between PE-A and PE-B"). Ticking a routed MPLS core port explains that an L2VPN on the PEs is needed (coming in 2.7).
+- `GET /api/vlans/network` returns the overview.
+
+**Coming next**
+- 2.7: L2VPN across MPLS (VPWS, VPLS, EVPN) on the PEs, with neighbour, MTU and ID checks and pseudowire verification.
+- 2.8: vendor command templates in YAML so network engineers can add vendors and services without Python; VXLAN-EVPN.
+
 ## 2.5.2 (December 2026)
 
 **Added**
