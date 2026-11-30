@@ -18,6 +18,7 @@ import re
 
 from app.services import settings_store as store
 from app.services.network import LiveCommandError, validate_show_command
+from app.services import vendors as _vendors
 
 K_EXTRA = "commands.allowed."          # + vendor, JSON list of extra allowed commands
 MAX_EXTRA = 50
@@ -60,6 +61,11 @@ BUILTIN = {
         "show power", "show redundancy", "show boot", "show vtp status", "show ip protocols", "show lldp",
     ],
 }
+
+# Vendors added through the vendor registry (app/services/vendors.py)
+for _key, _spec in _vendors.VENDORS.items():
+    if _key not in BUILTIN and _spec.builtin:
+        BUILTIN[_key] = list(_spec.builtin)
 
 # Commands that print configuration or secrets: never allowed, not even as an extra command.
 _SENSITIVE = re.compile(

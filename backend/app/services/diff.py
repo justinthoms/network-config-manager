@@ -24,6 +24,9 @@ VOLATILE_PATTERNS = [
     r"^\s*(<[^>]+>|\[[^\]]+\])\s*$",                   # Huawei prompt <SW> / [SW]
     r"^\s*(display current-configuration|show configuration.*|screen-length 0 temporary)\s*$",
 ]
+# plus the per-vendor patterns from the vendor registry
+from app.services.vendors import all_volatile as _all_volatile  # noqa: E402
+VOLATILE_PATTERNS += [p for p in _all_volatile() if p not in VOLATILE_PATTERNS]
 _VOLATILE_RE = [re.compile(p, re.IGNORECASE) for p in VOLATILE_PATTERNS]
 
 

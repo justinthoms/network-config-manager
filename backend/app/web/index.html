@@ -190,7 +190,7 @@ table.t{width:100%;border-collapse:collapse;font-size:.9rem}
 .vb.logo{background:#fff;border:1px solid var(--line)}
 .vb.logo img{width:24px;height:24px;object-fit:contain}
 .vb .vi{position:absolute;right:-4px;bottom:-4px;min-width:15px;height:15px;padding:0 3px;border-radius:5px;background:var(--surface);color:var(--vc);font-size:.6rem;font-weight:800;display:grid;place-items:center;border:1.5px solid var(--vc);line-height:1}
-.vname{text-transform:capitalize}
+.vname{}
 .chips{display:flex;gap:6px;flex-wrap:wrap}
 .chip{height:30px;padding:0 12px;border-radius:20px;border:1px solid var(--line-2);font-size:.84rem;font-weight:550;background:var(--surface)}
 .chip.on{background:var(--ink);border-color:var(--ink);color:#fff}
@@ -231,6 +231,15 @@ html[data-theme="dark"] .chip.on{background:var(--signal);border-color:var(--sig
 /* ── forms ── */
 .form-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:16px}
 .vendor-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:12px;margin-bottom:22px}
+.vpick-bar{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:10px}
+.vpick-bar .input{flex:1;min-width:200px}
+.vpick-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(178px,1fr));gap:8px;max-height:262px;overflow-y:auto;padding:2px;margin-bottom:18px}
+.vpick-grid .vendor-card{padding:9px 10px;gap:10px}
+.vpick-grid .vendor-card b{font-size:.9rem;line-height:1.2}
+.vpick-grid .vendor-card span.os{font-size:.78rem;color:var(--muted);display:block}
+.vpick-grid .vb{width:30px;height:30px}
+.tag-beta{font-size:.64rem;font-weight:700;color:var(--act);background:var(--act-soft);border-radius:6px;padding:0 5px;margin-left:4px;vertical-align:1px}
+.vpick-empty{grid-column:1/-1;padding:18px;text-align:center;color:var(--muted)}
 .vendor-card{display:flex;align-items:center;gap:12px;padding:14px;border:1.5px solid var(--line);border-radius:var(--r);text-align:left;background:var(--surface)}
 .vendor-card:hover{border-color:var(--line-2)}
 .vendor-card.selected{border-color:var(--signal);background:var(--signal-soft)}
@@ -946,12 +955,8 @@ pre.code .mask{background:var(--fault-soft);color:var(--fault);border-radius:4px
 <div id="deviceModal" class="modal hidden" onclick="if(event.target===this)closeModal('deviceModal')"><div class="modal-box" style="width:min(760px,100%)">
   <div class="modal-head"><h3 id="deviceModalTitle">Add device</h3><button class="btn btn-ghost btn-sm btn-icon" onclick="closeModal('deviceModal')" aria-label="Close">✕</button></div>
   <div class="modal-body">
-    <div class="vendor-grid" id="vendorGrid">
-      <button class="vendor-card selected" data-v="huawei" onclick="selectVendor('huawei')"><span class="vb huawei"><svg><use href="#t-router"/></svg></span><div><b>Huawei</b><span>VRP</span></div></button>
-      <button class="vendor-card" data-v="juniper" onclick="selectVendor('juniper')"><span class="vb juniper"><svg><use href="#t-router"/></svg></span><div><b>Juniper</b><span>Junos</span></div></button>
-      <button class="vendor-card" data-v="arista" onclick="selectVendor('arista')"><span class="vb arista"><svg><use href="#t-router"/></svg></span><div><b>Arista</b><span>EOS</span></div></button>
-      <button class="vendor-card" data-v="cisco" onclick="selectVendor('cisco')"><span class="vb cisco"><svg><use href="#t-router"/></svg></span><div><b>Cisco</b><span>IOS / IOS-XE</span></div></button>
-    </div>
+    <div class="vpick-bar"><input class="input" id="vSearch" placeholder="Search vendor: Cisco, MikroTik, FortiGate, Nokia..." oninput="renderVendorPicker()" aria-label="Search vendors"><div class="chips" id="vCats"></div></div>
+    <div class="vpick-grid" id="vendorGrid" role="listbox" aria-label="Vendor"></div>
     <div class="form-grid">
       <label class="f">Hostname<input class="input" id="d_hostname" placeholder="TSR-CORE-R01"></label>
       <label class="f">Management IP<input class="input mono" id="d_ip" placeholder="172.19.5.50"></label>
@@ -959,7 +964,7 @@ pre.code .mask{background:var(--fault-soft);color:var(--fault);border-radius:4px
       <label class="f">Site<input class="input" id="d_site" placeholder="TSR"></label>
       <label class="f">Username<input class="input" id="d_user" autocomplete="off"></label>
       <label class="f">Password<input class="input" id="d_pass" type="password" autocomplete="new-password"></label>
-      <label class="f">Protocol<select class="input" id="d_proto" onchange="onProtoChange()"><option value="ssh">SSH (recommended)</option><option value="telnet">Telnet</option></select></label>
+      <label class="f">Protocol<select class="input" id="d_proto" onchange="onProtoChange()"><option value="ssh">SSH (recommended)</option><option value="telnet" id="d_proto_telnet">Telnet</option></select></label>
       <label class="f">Port<input class="input" id="d_port" type="number" min="1" max="65535" value="22"></label>
       <label class="check" id="d_enabled_wrap" style="align-self:end;height:38px"><input type="checkbox" id="d_enabled" checked>Device enabled</label>
     </div>
@@ -1120,19 +1125,37 @@ const ago = v => {
 };
 const bytes = n => n == null ? '—' : n < 1024 ? n + ' B' : n < 1048576 ? (n/1024).toFixed(1) + ' KB' : (n/1048576).toFixed(1) + ' MB';
 const ico = (id, cls='ico') => `<svg class="${cls}"><use href="#i-${id}"/></svg>`;
-const VENDOR_NAMES = { huawei:'Huawei', juniper:'Juniper', arista:'Arista', cisco:'Cisco' };
+// Vendors come from /api/meta/vendors (backend/app/services/vendors.py); this list is the fallback.
+let VENDORS = [
+  { key:'cisco', label:'Cisco', os:'IOS / IOS-XE', category:'Routers & switches', color:'#1ba0d7', short:'C', kind:'router', telnet:true },
+  { key:'huawei', label:'Huawei', os:'VRP', category:'Routers & switches', color:'#c7202f', short:'H', kind:'router', telnet:true },
+  { key:'juniper', label:'Juniper', os:'Junos', category:'Routers & switches', color:'#0b7a6c', short:'J', kind:'router', telnet:true },
+  { key:'arista', label:'Arista', os:'EOS', category:'Data centre', color:'#2b5aa8', short:'A', kind:'switch', telnet:true },
+];
+let VENDOR_CATS = ['Routers & switches', 'Firewalls', 'Data centre', 'Service provider'];
+const VENDOR_NAMES = {};
+const vendorSpec = k => VENDORS.find(v => v.key === (k || '').toLowerCase());
+function setVendors(list, cats) {
+  if (Array.isArray(list) && list.length) VENDORS = list;
+  if (Array.isArray(cats) && cats.length) VENDOR_CATS = cats;
+  Object.keys(VENDOR_NAMES).forEach(k => delete VENDOR_NAMES[k]);
+  VENDORS.forEach(v => VENDOR_NAMES[v.key] = v.label);
+}
+setVendors();
 function deviceType(d) {
   const t = `${d.model || ''} ${d.hostname || ''}`.toUpperCase();
-  if (/SRX|USG|FIREWALL|FORTI|ASA\d|PA-\d|(^|[-_ ])FW/.test(t)) return 'fw';
-  if (/\bMX\d|\bNE\d|NE40|\bAR\d|PTX|ACX|ASR|ISR|ROUTER|RTR|(^|[-_ ])R\d|CORE-R|7280R|7500R|\bCR\d/.test(t)) return 'router';
-  return 'switch';
+  if (/SRX|USG|FIREWALL|FORTI|\bFG-?\d|ASA\d|PA-\d|(^|[-_ ])FW/.test(t)) return 'fw';
+  if (/\bMX\d|\bNE\d|NE40|\bAR\d|PTX|ACX|ASR|ISR|NCS|ROUTER|RTR|(^|[-_ ])R\d|CORE-R|7280R|7500R|\bCR\d|\bRB\d|CCR|7750|7250|ER-?\d/.test(t)) return 'router';
+  if (/SWITCH|(^|[-_ ])SW\d|LEAF|SPINE|\bS\d{4}|\bCRS\d|\bEX\d|\bQFX/.test(t)) return 'switch';
+  return vendorSpec(d.vendor)?.kind || 'switch';
 }
 const TYPE_LABEL = { router:'Router', switch:'Switch', fw:'Firewall' };
 function vendorBadge(d) {
   const v = (d.vendor || '').toLowerCase(), type = deviceType(d);
-  const title = `${VENDOR_NAMES[v] || d.vendor || 'Unknown'} ${TYPE_LABEL[type].toLowerCase()}`;
+  const spec = vendorSpec(v);
+  const title = `${spec ? spec.label + ' ' + spec.os : (d.vendor || 'Unknown')}, ${TYPE_LABEL[type].toLowerCase()}`;
   if (S.logos[v]) return `<span class="vb logo" title="${esc(title)}"><img src="${esc(S.logos[v])}" alt="${esc(VENDOR_NAMES[v] || v)}"></span>`;
-  return `<span class="vb ${['huawei','juniper','arista','cisco'].includes(v) ? v : ''}" title="${esc(title)}"><svg><use href="#t-${type}"/></svg><span class="vi">${esc((v || '?')[0].toUpperCase())}</span></span>`;
+  return `<span class="vb" style="--vc:${esc(spec?.color || '#667085')}" title="${esc(title)}"><svg><use href="#t-${type}"/></svg><span class="vi">${esc(spec?.short || (v || '?')[0].toUpperCase())}</span></span>`;
 }
 const devName = id => (S.devices.find(x => x.id === id) || {}).hostname || `Device ${id}`;
 
@@ -1274,6 +1297,7 @@ function refreshCurrent(fromNav) {
 }
 async function bootData() {
   try { S.logos = await (await fetch('/api/meta/vendor-logos')).json(); } catch (_) { S.logos = {}; }
+  try { const vv = await (await fetch('/api/meta/vendors')).json(); setVendors(vv.vendors, vv.categories); } catch (_) {}
   await Promise.all([loadDevices(true), loadSchedules(true),
     can('cloud.view') ? apiJSON('/api/cloud/gdrive/status').then(c => S.cloud = c).catch(() => {}) : null,
     can('cloud.view') ? apiJSON('/api/cloud/onedrive/status').then(c => S.onedrive = c).catch(() => {}) : null,
@@ -1407,7 +1431,7 @@ function renderDevices() {
     const p = ports[d.id];
     return `<tr>
       <td><div class="dev">${vendorBadge(d)}<div><b>${esc(d.hostname)}</b><div class="sub">${TYPE_LABEL[deviceType(d)]}, ID ${d.id}</div></div></div></td>
-      <td style="text-transform:capitalize">${esc(d.vendor)}<div class="sub" style="text-transform:none">${esc(d.model || '—')}</div></td>
+      <td>${esc(VENDOR_NAMES[d.vendor] || d.vendor)}<div class="sub">${esc(d.model || '—')}</div></td>
       <td><span class="mono">${esc(d.management_ip)}:${d.ssh_port}</span>${d.protocol === 'telnet' ? ' <span class="pill warn plain" title="Telnet is not encrypted">Telnet</span>' : ''}<div class="sub">${esc(d.username)}</div></td>
       <td>${esc(d.site || '—')}</td>
       <td>${p ? `<span style="display:inline-flex;align-items:center;gap:7px"><i class="led ${p.state}"></i>${esc(p.last_backup_at ? ago(p.last_backup_at) : 'never')}</span>` : '<span class="muted">—</span>'}</td>
@@ -1424,12 +1448,31 @@ function renderDevices() {
       </div></td></tr>`; }).join('')}</tbody></table>`;
   if (!S.summary) apiJSON('/api/dashboard/summary').then(s => { S.summary = s; renderDevices(); }).catch(() => {});
 }
-function selectVendor(v) { document.querySelectorAll('.vendor-card').forEach(x => x.classList.toggle('selected', x.dataset.v === v)); }
+S.vendorPick = 'huawei'; S.vendorCat = '';
+function renderVendorPicker() {
+  const q = ($('vSearch').value || '').trim().toLowerCase();
+  $('vCats').innerHTML = [`<button class="chip ${S.vendorCat ? '' : 'on'}" onclick="S.vendorCat='';renderVendorPicker()">All</button>`,
+    ...VENDOR_CATS.map(c => `<button class="chip ${S.vendorCat === c ? 'on' : ''}" onclick="S.vendorCat='${jsq(c)}';renderVendorPicker()">${esc(c)}</button>`)].join('');
+  const list = VENDORS.filter(v => (!S.vendorCat || v.category === S.vendorCat) &&
+    (!q || `${v.label} ${v.os} ${v.key}`.toLowerCase().includes(q)));
+  $('vendorGrid').innerHTML = list.map(v => `<button class="vendor-card ${v.key === S.vendorPick ? 'selected' : ''}" data-v="${esc(v.key)}" role="option" aria-selected="${v.key === S.vendorPick}" onclick="selectVendor('${jsq(v.key)}')">
+      <span class="vb" style="--vc:${esc(v.color)}"><svg><use href="#t-${v.kind}"/></svg></span>
+      <div style="min-width:0"><b>${esc(v.label)}${v.beta ? '<span class="tag-beta" title="New in NCM 2.4: please report problems on GitHub">beta</span>' : ''}</b><span class="os">${esc(v.os)}</span></div></button>`).join('')
+    || '<div class="vpick-empty">No vendor matches. NCM supports the vendors listed under All.</div>';
+}
+function selectVendor(v) {
+  S.vendorPick = v; renderVendorPicker();
+  const spec = vendorSpec(v), opt = $('d_proto_telnet');
+  if (opt) { opt.disabled = spec && !spec.telnet; opt.textContent = spec && !spec.telnet ? `Telnet (not available for ${spec.label})` : 'Telnet'; }
+  if (spec && !spec.telnet && $('d_proto').value === 'telnet') { $('d_proto').value = 'ssh'; onProtoChange(); }
+  const sel = document.querySelector(`#vendorGrid .vendor-card[data-v="${CSS.escape(v)}"]`);
+  if (sel) sel.scrollIntoView({ block: 'nearest' });
+}
 function openAddDevice() {
   S.editingDevice = null; $('deviceModalTitle').textContent = 'Add device'; $('deviceSave').textContent = 'Add device';
   ['d_hostname','d_ip','d_model','d_user','d_pass'].forEach(id => $(id).value = '');
   $('d_site').value = ''; $('d_port').value = 22; $('d_proto').value = 'ssh'; onProtoChange(true); $('d_enabled').checked = true; $('d_pass').placeholder = '';
-  $('d_enabled_wrap').classList.add('hidden'); selectVendor('huawei'); msg('deviceResult', ''); openModal('deviceModal');
+  $('d_enabled_wrap').classList.add('hidden'); $('vSearch').value = ''; S.vendorCat = ''; openModal('deviceModal'); selectVendor('huawei'); msg('deviceResult', '');
   setTimeout(() => $('d_hostname').focus(), 50);
 }
 function onProtoChange(keepPort) {
@@ -1443,12 +1486,12 @@ function openEditDevice(id) {
   $('d_hostname').value = d.hostname; $('d_ip').value = d.management_ip; $('d_model').value = d.model || '';
   $('d_user').value = d.username; $('d_pass').value = ''; $('d_pass').placeholder = 'Leave blank to keep current';
   $('d_site').value = d.site || ''; $('d_port').value = d.ssh_port; $('d_proto').value = d.protocol || 'ssh'; onProtoChange(true); $('d_enabled').checked = !!d.enabled;
-  $('d_enabled_wrap').classList.remove('hidden'); selectVendor(d.vendor); msg('deviceResult', ''); openModal('deviceModal');
+  $('d_enabled_wrap').classList.remove('hidden'); $('vSearch').value = ''; S.vendorCat = ''; openModal('deviceModal'); selectVendor(d.vendor); msg('deviceResult', '');
 }
 async function saveDevice() {
   const p = {
     hostname: $('d_hostname').value.trim(), management_ip: $('d_ip').value.trim(),
-    vendor: document.querySelector('.vendor-card.selected')?.dataset.v || 'huawei',
+    vendor: S.vendorPick || 'huawei',
     model: $('d_model').value.trim() || null, username: $('d_user').value.trim(),
     ssh_port: parseInt($('d_port').value || '22', 10), protocol: $('d_proto').value, site: $('d_site').value.trim() || 'DEFAULT',
   };
@@ -2571,23 +2614,28 @@ async function openHealthSettings() {
     </div>
     <p class="muted" style="font-size:.82rem;margin-top:6px">${h.ai_configured ? 'Scheduled checks are run 4 devices at a time. Automatic AI summaries run one by one afterwards, to stay inside free-tier limits.' : 'No AI provider is set up yet, so AI summaries are skipped. Add one on the AI review page.'}</p>
     <h4 style="margin:22px 0 4px">Commands per vendor</h4>
-    <p class="muted" style="font-size:.85rem;margin-bottom:12px">One command per line. A command must be on the <b>allowed list</b> below: read-only <span class="mono">display</span> (Huawei) or <span class="mono">show</span> (Juniper, Arista) commands only, never one that prints the configuration or secrets. Commands a device does not know are skipped and listed in the result.${cmdEdit ? '' : ' <b>Only a Super Admin can change these commands.</b>'}</p>
-    ${['huawei','juniper','arista','cisco'].map(v => `<div style="margin-bottom:14px"><div style="display:flex;align-items:center;gap:10px;margin-bottom:6px"><b>${VENDOR_NAMES[v]}</b>${st.custom_commands[v] ? '<span class="pill info plain">Custom</span>' : '<span class="pill plain">Default</span>'}<span style="flex:1"></span>${cmdEdit ? `<button class="btn btn-sm btn-ghost" onclick="$('hs_cmd_${v}').value=S.health.settings.default_commands['${v}'].join('\\n')">Restore defaults</button>` : ''}</div>
-      <textarea class="input cmdlist" id="hs_cmd_${v}" spellcheck="false" ${cmdEdit ? '' : 'readonly'}>${esc(st.commands[v].join('\n'))}</textarea></div>`).join('')}
+    <p class="muted" style="font-size:.85rem;margin-bottom:12px">One command per line. A command must be on the <b>allowed list</b> below: read-only commands only (<span class="mono">show</span>, <span class="mono">display</span>, FortiGate <span class="mono">get</span>, MikroTik <span class="mono">/… print</span>), never one that prints the configuration or secrets. Vendors you have devices for are open. Commands a device does not know are skipped and listed in the result.${cmdEdit ? '' : ' <b>Only a Super Admin can change these commands.</b>'}</p>
+    ${healthVendors(st).map(v => `<details style="margin-bottom:12px" ${usedVendors().has(v) ? 'open' : ''}><summary style="cursor:pointer;display:flex;align-items:center;gap:10px;margin-bottom:6px"><b>${esc(VENDOR_NAMES[v] || v)}</b>${st.custom_commands[v] ? '<span class="pill info plain">Custom</span>' : '<span class="pill plain">Default</span>'}<span style="flex:1"></span>${cmdEdit ? `<button class="btn btn-sm btn-ghost" onclick="event.preventDefault();$('hs_cmd_${v}').value=S.health.settings.default_commands['${v}'].join('\\n')">Restore defaults</button>` : ''}</summary>
+      <textarea class="input cmdlist" id="hs_cmd_${v}" spellcheck="false" ${cmdEdit ? '' : 'readonly'}>${esc(st.commands[v].join('\n'))}</textarea></details>`).join('')}
     <h4 style="margin:22px 0 4px">Allowed commands</h4>
     <p class="muted" style="font-size:.85rem;margin-bottom:10px">Health checks and the assistant's live commands run only commands that start with one of these. Output filters such as <span class="mono">| include DOWN</span> may be added after them. ${cmdEdit ? 'As Super Admin you can allow extra read-only commands, one per line. Commands that show the configuration, secrets, users or files are always refused.' : '<b>Only a Super Admin can allow extra commands.</b>'}</p>
-    ${['huawei','juniper','arista','cisco'].map(v => { const p = pol.vendors[v]; return `<div style="margin-bottom:14px">
+    ${healthVendors(st).filter(v => pol.vendors[v]).map(v => { const p = pol.vendors[v]; return `<div style="margin-bottom:14px">
       <details><summary style="cursor:pointer"><b>${VENDOR_NAMES[v]}</b> <span class="muted">${p.builtin.length} built in${p.extra.length ? `, ${p.extra.length} extra` : ''}</span></summary>
         <div class="cmd-chips">${p.builtin.map(c => `<span>${esc(c)}</span>`).join('')}</div></details>
       <label class="f" style="margin-top:6px">Extra allowed commands
-        <textarea class="input cmdlist" style="min-height:64px" id="hs_allow_${v}" spellcheck="false" placeholder="${cmdEdit ? (v === 'huawei' ? 'display lldp local' : 'show lldp local-info') : 'None'}" ${cmdEdit ? '' : 'readonly'}>${esc(p.extra.join('\n'))}</textarea></label></div>`; }).join('')}
+        <textarea class="input cmdlist" style="min-height:64px" id="hs_allow_${v}" spellcheck="false" placeholder="${cmdEdit ? esc(vendorSpec(v)?.read_verb === 'display' ? 'display lldp local' : vendorSpec(v)?.read_verb === 'get' ? 'get system fortiguard-service status' : vendorSpec(v)?.read_verb?.startsWith('/') ? '/ip dns print' : 'show lldp local-info') : 'None'}" ${cmdEdit ? '' : 'readonly'}>${esc(p.extra.join('\n'))}</textarea></label></div>`; }).join('')}
     <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:4px 0 16px">
-      <select class="input" id="hs_test_v" style="width:130px">${['huawei','juniper','arista','cisco'].map(v => `<option value="${v}">${VENDOR_NAMES[v]}</option>`).join('')}</select>
+      <select class="input" id="hs_test_v" style="width:190px">${healthVendors(st).map(v => `<option value="${v}">${esc(VENDOR_NAMES[v] || v)}</option>`).join('')}</select>
       <input class="input mono" id="hs_test_c" placeholder="Check a command, e.g. show interfaces status" style="flex:1;min-width:220px" onkeydown="if(event.key==='Enter'){event.preventDefault();testAllowedCommand()}">
       <button class="btn" onclick="testAllowedCommand()">Check</button>
       <div id="hs_test_r" class="msg" style="flex-basis:100%;margin:0"></div></div>
     <div style="display:flex;gap:10px;justify-content:flex-end;margin-top:8px"><button class="btn" onclick="closeModal('healthSettingsModal')">Cancel</button><button class="btn btn-primary" onclick="saveHealthSettings(this)">Save</button></div>`;
   openModal('healthSettingsModal');
+}
+function usedVendors() { return new Set(S.devices.map(d => (d.vendor || '').toLowerCase())); }
+function healthVendors(st) {
+  const keys = Object.keys(st.default_commands || {}), used = usedVendors(), order = VENDORS.map(v => v.key);
+  return keys.sort((a, b) => (used.has(b) - used.has(a)) || (order.indexOf(a) - order.indexOf(b)));
 }
 async function saveHealthSettings(btn) {
   const body = { schedule_enabled: $('hs_on').checked, interval_minutes: +$('hs_int').value, retention: +$('hs_ret').value,
@@ -2596,7 +2644,7 @@ async function saveHealthSettings(btn) {
   let extra = null;
   if (S.user?.role === 'super_admin') {      // the server accepts command changes from Super Admin only
     body.commands = {}; extra = {};
-    ['huawei','juniper','arista','cisco'].forEach(v => { body.commands[v] = lines('hs_cmd_' + v); extra[v] = lines('hs_allow_' + v); });
+    healthVendors(S.health.settings).forEach(v => { if ($('hs_cmd_' + v)) body.commands[v] = lines('hs_cmd_' + v); if ($('hs_allow_' + v)) extra[v] = lines('hs_allow_' + v); });
   }
   await busy(btn, async () => {
     try {
@@ -3224,15 +3272,16 @@ async function sendChat(text) {
 // ───────────── roadmap ─────────────
 function renderRoadmap() {
   const items = [
+    ['VLAN path map','See where a VLAN travels: every device and port that carries it, trunk or access, drawn as a map from the backed-up configs, with gaps where the VLAN is missing on a link.'],
+    ['VLAN provisioning','Create a VLAN once and push it along a chosen path: VLAN database, trunk allowed lists and access ports on every device, with a preview, approval and rollback.'],
     ['Bulk command runner','Run approved commands across device groups, with live job status and logs.'],
     ['Configuration rollback','Push a known-good backup back to a device after pre-checks and approval.'],
     ['Compliance policies','Required and forbidden config lines per vendor, with drift reports.'],
-    ['Device health','Reachability, uptime, CPU and interface state over SNMP.'],
     ['Scheduled reports','Weekly backup and change reports as PDF or CSV, by email.'],
     ['Change alerts','Slack, Teams, WhatsApp or webhook messages when a config changes or a backup fails.'],
     ['Google sign-in','Sign in to NCM with Google accounts, restricted to your domain.'],
   ];
-  $('roadmap').innerHTML = items.map(([h, p]) => `<div class="road-item"><h4>${esc(h)}</h4><p>${esc(p)}</p></div>`).join('');
+  $('roadmap').innerHTML = items.map(([h, p], i) => `<div class="road-item"><h4>${esc(h)}${i < 2 ? ' <span class="pill info plain">Next</span>' : ''}</h4><p>${esc(p)}</p></div>`).join('');
 }
 
 // ───────────── theme, keys, boot ─────────────

@@ -83,7 +83,7 @@ def test_cisco_health_parsing():
 
 def test_api_rejects_unknown_vendor_accepts_cisco(client, super_admin):
     bad = client.post("/api/devices/", headers=super_admin, json={
-        "hostname": "x-unknown", "management_ip": "192.0.2.50", "vendor": "mikrotik",
+        "hostname": "x-unknown", "management_ip": "192.0.2.50", "vendor": "acme-os",
         "username": "a", "password": "device-pass"})
     assert bad.status_code == 400 and "Unsupported vendor" in bad.json()["detail"]
     ok = client.post("/api/devices/", headers=super_admin, json={

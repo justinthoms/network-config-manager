@@ -58,6 +58,7 @@ _COMMON = {
     "changeme", "change_this_password", "welcome", "welcome1", "welcome123", "qwerty", "qwerty123",
     "letmein", "123456", "12345678", "123456789", "1234567890", "1q2w3e4r", "huawei", "huawei@123",
     "huawei123", "juniper", "juniper123", "arista", "arista123", "cisco", "cisco123", "network",
+    "mikrotik", "fortinet", "ubnt", "vyos", "paloalto", "h3capadmin",
     "network123", "secret", "root", "toor", "test", "test123", "india123", "kerala123",
 }
 

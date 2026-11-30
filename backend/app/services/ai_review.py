@@ -22,6 +22,7 @@ from app.services import settings_store as store
 from app.services.diff import compare
 from app.core.timeutil import utcnow
 
+from app.services.vendors import label as _vendor_label  # noqa: E402
 logger = logging.getLogger("ncm.ai")
 
 MAX_CHARS = 120_000          # default input cap
@@ -44,10 +45,10 @@ from app.services import llm, ai_providers  # noqa: E402
 
 _KEYWORDS = (r"password|passwd|secret|pre-shared-key|preshared-key|authentication-key|auth-key|"
              r"key-string|community|shared-key|psk|md5|sha|encrypted-password|key|cipher|plain|"
-             r"auth|priv|authentication-mode|privacy-mode")
+             r"auth|priv|authentication-mode|privacy-mode|psksecret|auth-password|priv-password|passphrase")
 # Algorithm / encoding words between a keyword and its value ("md5 7 <key>", "auth sha512 <key>")
 _MODIFIERS = (r"cipher|simple|irreversible-cipher|encrypted|hash|sha\d*|ascii-text|plain-text|plain|"
-              r"md5|hmac-sha\d*|hmac-md5|aes\d*|des|3des|read|write|ro|rw|key|\d{1,2}")
+              r"md5|hmac-sha\d*|hmac-md5|aes\d*|des|3des|read|write|ro|rw|key|enc|\d{1,2}")
 # [ \t] not \s: a match must never run onto the next config line
 _SECRET_RE = re.compile(
     rf"(?P<pre>\b(?:{_KEYWORDS})\b(?:[ \t]+(?:{_MODIFIERS})\b)*[ \t]+)(?P<val>\"[^\"\n]*\"|\S+)",
@@ -55,15 +56,22 @@ _SECRET_RE = re.compile(
 )
 # Hash / encrypted blobs anywhere (Junos $9$, crypt $1$ $5$ $6$, Huawei %^%#, %$%$, %@%@ and @%@%)
 _HASH_RE = re.compile(r'"?(?:\$\d[a-z]?\$[^\s"]+|%\^%#[^\s"]+|%\$%\$[^\s"]+|%@%@[^\s"]+|@%@%[^\s"]+)"?')
+# key=value secrets (MikroTik RouterOS and similar): password=..., secret="..."
+_KV_RE = re.compile(r"(?P<pre>\b(?:password|passwd|secret|psk|pre-shared-key|wpa2?-pre-shared-key|passphrase|"
+                    r"authentication-key|auth-key|private-key|key|auth-password|priv-password)=)"
+                    r"(?P<val>\"[^\"\n]*\"|[^\s\"]+)", re.IGNORECASE)
+# SNMP community names given as name=... on RouterOS
+_ROS_SNMP_RE = re.compile(r"(?P<pre>/snmp community\b[^\n]*?\bname=)(?P<val>\"[^\"\n]*\"|\S+)", re.IGNORECASE)
 _PEM_RE = re.compile(r"-----BEGIN [A-Z ]*-----.*?-----END [A-Z ]*-----", re.DOTALL)
 _IPV4_RE = re.compile(r"\b(?:25[0-5]|2[0-4]\d|1?\d?\d)(?:\.(?:25[0-5]|2[0-4]\d|1?\d?\d)){3}\b")
 # Values after a keyword that are syntax, not secrets
 _NOT_SECRET = {"enable", "disable", "none", "chain", "{", "required", "mode", "type", "authentication",
                "authentication-mode", "local", "group", "privacy-mode", "complexity-check", "generate",
-               "zeroize", "exchange", "recovery", "policy", "-"}
+               "zeroize", "exchange", "recovery", "policy", "-", "set", "add", "print", "edit", "remove"}
 # Well-known weak values: still hidden, but the AI is told they are weak defaults
 _WEAK = {"public", "private", "community", "cisco", "admin", "password", "123456", "12345678", "huawei",
-         "admin123", "admin@123", "huawei@123", "juniper", "arista", "test", "default", "secret"}
+         "admin123", "admin@123", "huawei@123", "juniper", "arista", "test", "default", "secret",
+         "mikrotik", "fortinet", "ubnt", "vyos", "zte", "h3c", "paloalto"}
 
 
 def mask_secrets(text: str) -> str:
@@ -73,11 +81,15 @@ def mask_secrets(text: str) -> str:
         val = m.group("val")
         if val.lower() in _NOT_SECRET or val.startswith("<MASKED"):
             return m.group(0)
+        if val.endswith('"') and not val.startswith('"'):     # a word inside a quoted comment
+            return m.group(0)
         if val.strip('"').lower() in _WEAK:
             return m.group("pre") + "<MASKED-WEAK-DEFAULT>"
         return m.group("pre") + "<MASKED>"
 
     text = _SECRET_RE.sub(_sub, text)
+    text = _KV_RE.sub(_sub, text)
+    text = _ROS_SNMP_RE.sub(_sub, text)
     return _HASH_RE.sub("<MASKED>", text)
 
 
@@ -264,7 +276,7 @@ def _read(backup) -> str:
 def validate_config(db, backup, device, user=None) -> dict:
     masker = IPMasker() if store.get(db, K_MASK_IPS, "0") == "1" else None
     raw = _read(backup)
-    system = VALIDATE_PROMPT.format(vendor=device.vendor, model=device.model or "unknown model", hostname=device.hostname)
+    system = VALIDATE_PROMPT.format(vendor=_vendor_label(device.vendor), model=device.model or "unknown model", hostname=device.hostname)
     state = {}
 
     def call(conn, model, p):
@@ -294,7 +306,7 @@ def review_change(db, backup_a, backup_b, device, user=None) -> dict:
         return {"risk": "low", "summary": "No configuration change between these backups (only timestamps or headers differ).",
                 "changes": [], "findings": [], "rollback_commands": "", "no_change": True, "stats": diff["stats"]}
     unified = "\n".join(diff["lines"][2:])   # drop ---/+++ headers (contain file paths)
-    system = REVIEW_PROMPT.format(vendor=device.vendor, model=device.model or "unknown model", hostname=device.hostname)
+    system = REVIEW_PROMPT.format(vendor=_vendor_label(device.vendor), model=device.model or "unknown model", hostname=device.hostname)
     state = {}
 
     def call(conn, model, p):

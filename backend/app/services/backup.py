@@ -10,7 +10,8 @@ from netmiko import ConnectHandler
 from app.core.config import settings
 from app.core.crypto import decrypt_secret
 from app.models.backup import Backup
-from app.services.network import SUPPORTED, netmiko_params
+from app.services.network import SUPPORTED, netmiko_params, prepare_session, _UNSUPPORTED_RE
+from app.services import vendors as _vendors
 
 
 def _arista_config(conn):
@@ -115,6 +116,41 @@ def _juniper_config(conn):
     )
 
 
+def _clean(output: str, command: str) -> str:
+    """Drop the echoed command and paging leftovers, keep everything else."""
+    lines = (output or "").splitlines()
+    while lines and (not lines[0].strip() or lines[0].strip() == command):
+        lines.pop(0)
+    return "\n".join(lines).strip()
+
+
+def _generic_config(conn, vendor: str):
+    """Configuration for vendors described in app/services/vendors.py.
+
+    Tries each backup command of the vendor in order and keeps the first that
+    returns a configuration (e.g. Nokia classic CLI, then MD-CLI)."""
+    spec = _vendors.get(vendor)
+    if spec is None:
+        raise RuntimeError(f"Unsupported vendor: {vendor}")
+    prepare_session(conn, vendor)
+    errors = []
+    for cmd in spec.backup:
+        try:
+            out = conn.send_command(cmd, read_timeout=180)
+        except Exception as exc:
+            errors.append(f"{cmd}: {type(exc).__name__}: {exc}")
+            continue
+        out = _clean(out, cmd)
+        if len(out) < 40:
+            errors.append(f"{cmd}: output too short ({len(out)} bytes)")
+            continue
+        if _UNSUPPORTED_RE.search(out[:400]):
+            errors.append(f"{cmd}: the device did not accept the command")
+            continue
+        return out
+    raise RuntimeError(f"{spec.label} configuration could not be read. " + "; ".join(errors))
+
+
 def _get_config(device, conn):
     vendor = device.vendor.lower()
     if vendor == "arista":
@@ -125,7 +161,7 @@ def _get_config(device, conn):
         return _juniper_config(conn)
     if vendor == "cisco":
         return _cisco_config(conn)
-    raise RuntimeError(f"Unsupported vendor: {vendor}")
+    return _generic_config(conn, vendor)
 
 
 def _folder_name(device) -> str:

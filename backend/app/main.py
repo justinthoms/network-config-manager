@@ -103,6 +103,13 @@ LOGO_DIR = WEB_DIR / "vendors"
 LOGO_EXT = (".svg", ".png", ".webp", ".jpg", ".jpeg")
 
 
+@app.get("/api/meta/vendors", tags=["Meta"])
+def vendor_list():
+    """Supported vendors for the device form (label, colour, Telnet support...)."""
+    from app.services import vendors
+    return {"vendors": vendors.public_list(), "categories": list(vendors.CATEGORIES)}
+
+
 @app.get("/api/meta/vendor-logos", tags=["Meta"])
 def vendor_logos():
     """Optional custom vendor logos placed in app/web/vendors/<vendor>.svg|png|webp."""
