@@ -26,6 +26,7 @@ from app.core.config import settings
 from app.models.backup import Backup
 from app.models.device import Device
 from app.services import settings_store as store
+from app.services import netdetect
 from app.services.vlanparse import DIALECT, LLDP_COMMANDS, carries, parse_config, parse_neighbors, port_key
 
 logger = logging.getLogger("ncm.vlans")
@@ -100,6 +101,10 @@ def device_state(db, d):
     b = _latest(db, d.id)
     text = _read(b)
     parsed = parse_config(d.vendor, text or "") if text else {"supported": d.vendor in DIALECT, "vlans": {}, "ports": []}
+    parsed["net"] = netdetect.facts(d.vendor, text or "")
+    # A router with no switch ports runs no spanning tree, whatever the vendor default
+    if parsed["net"]["stp"]["default"] and not any(p["mode"] in ("access", "trunk", "hybrid") for p in parsed.get("ports", [])):
+        parsed["net"]["stp"]["mode"] = None
     parsed.update({"backup_id": b.id if b else None, "backup_at": b.created_at.isoformat() if b and b.created_at else None,
                    "has_backup": text is not None})
     return parsed
@@ -136,6 +141,62 @@ def neighbor_index(db) -> dict:
     return idx
 
 
+def net_summary(f: dict) -> dict:
+    st, mp = f["stp"], f["mpls"]
+    reg = st.get("region") or {}
+    return {"stp": st["mode"], "stp_default": st["default"], "region": reg.get("name"), "revision": reg.get("revision"),
+            "digest": reg.get("digest"), "mpls": mp["role"], "l2vpn": mp["l2vpn"], "vxlan": f["vxlan"],
+            "root_prio": min([v for v in st["priority"].values()], default=None)}
+
+
+PVST = ("pvst", "rapid-pvst")
+
+
+def network_overview(db) -> dict:
+    """What kinds of network NCM sees: STP modes, MST regions (and splits), MPLS roles, VXLAN."""
+    modes, regions, mpls, vx = {}, {}, {"pe": [], "p": []}, []
+    for d in db.query(Device).order_by(Device.hostname).all():
+        st = device_state(db, d)
+        if not st["has_backup"]:
+            continue
+        n = net_summary(st["net"])
+        if n["stp"]:
+            modes.setdefault(n["stp"], []).append(d.hostname)
+        if n["stp"] == "mstp":
+            regions.setdefault(n["region"] or "default (no name set)", {}).setdefault(n["digest"], []).append(d.hostname)
+        if n["mpls"]:
+            mpls[n["mpls"]].append(d.hostname)
+        if n["vxlan"]:
+            vx.append(d.hostname)
+    regs = [{"name": k, "devices": sum(len(x) for x in v.values()), "consistent": len(v) == 1,
+             "groups": [sorted(x) for x in v.values()]} for k, v in sorted(regions.items())]
+    return {"stp": {k: sorted(v) for k, v in sorted(modes.items())}, "regions": regs, "mpls": mpls, "vxlan": vx}
+
+
+def _states(db, ids=None):
+    q = db.query(Device)
+    if ids is not None:
+        q = q.filter(Device.id.in_(list(ids)))
+    return {d.id: (d, device_state(db, d)) for d in q.all()}
+
+
+def link_kind(states: dict, ln: dict) -> str:
+    """'l2' when both ends are switch ports, 'l3' when an end is routed (an MPLS / routed core link), else 'unknown'."""
+    kinds = []
+    for dev, port in ((ln["a"], ln["a_port"]), (ln["b"], ln["b_port"])):
+        d, st = states.get(dev, (None, None))
+        if not st:
+            kinds.append("unknown"); continue
+        p = next((x for x in st["ports"] if x["key"] == port_key(port)), None)
+        if p is None:
+            kinds.append("l3" if (st.get("net") or {}).get("mpls", {}).get("role") else "unknown")
+        else:
+            kinds.append("l3" if p["mode"] == "routed" else "l2")
+    if "l3" in kinds:
+        return "l3"
+    return "l2" if kinds == ["l2", "l2"] else "unknown"
+
+
 def inventory(db):
     nb = neighbor_index(db)
     out = []
@@ -145,6 +206,7 @@ def inventory(db):
             "id": d.id, "hostname": d.hostname, "vendor": d.vendor, "model": d.model, "site": d.site, "enabled": d.enabled,
             "view": st["supported"], "provision": d.vendor in PROVISION, "has_backup": st["has_backup"],
             "backup_at": st["backup_at"], "vlans": {str(k): v for k, v in sorted(st["vlans"].items())},
+            "net": net_summary(st["net"]),
             "ports": [{"name": p["name"], "mode": p["mode"], "access": p["access"], "allowed": ranges(p["allowed"]),
                        "native": p["native"], "desc": p["desc"], "shutdown": p["shutdown"],
                        "neighbor": nb.get((d.id, p["key"]))} for p in st["ports"]],
@@ -175,21 +237,24 @@ def vlan_list(db):
 
 def vlan_map(db, vid: int):
     devs = db.query(Device).order_by(Device.hostname).all()
-    nodes, by_dev = [], {}
+    nodes, by_dev, states = [], {}, {}
     for d in devs:
         st = device_state(db, d)
         ports = [{"name": p["name"], "how": carries(p, vid), "desc": p["desc"], "mode": p["mode"]} for p in st["ports"]]
         ports = [p for p in ports if p["how"]]
         by_dev[d.id] = {p_key: True for p_key in (port_key(p["name"]) for p in ports)}
+        states[d.id] = (d, st)
         nodes.append({"id": d.id, "hostname": d.hostname, "vendor": d.vendor, "site": d.site, "view": st["supported"],
+                      "net": net_summary(st["net"]),
                       "has_backup": st["has_backup"], "in_db": vid in st["vlans"], "name": st["vlans"].get(vid, ""),
                       "ports": ports, "all_trunks": [p["name"] for p in st["ports"] if p["mode"] == "trunk" and p["allowed"] == "all"]})
     edges = []
     for ln in links(db).get("links", []):
         a = by_dev.get(ln["a"], {}).get(port_key(ln["a_port"]), False)
         b = by_dev.get(ln["b"], {}).get(port_key(ln["b_port"]), False)
-        edges.append({**ln, "a_carries": a, "b_carries": b,
-                      "state": "carried" if a and b else ("gap" if a or b else "none")})
+        kind = link_kind(states, ln)
+        edges.append({**ln, "a_carries": a, "b_carries": b, "kind": kind,
+                      "state": "routed" if kind == "l3" else ("carried" if a and b else ("gap" if a or b else "none"))})
     return {"vlan": vid, "nodes": nodes, "links": edges, "links_at": links(db).get("at")}
 
 
@@ -238,36 +303,64 @@ def discover(db, user=None):
     return data
 
 
+def _bfs(graph, root, target):
+    prev, q = {root: None}, deque([root])
+    while q:
+        cur = q.popleft()
+        if cur == target:
+            break
+        for nxt, ln in graph.get(cur, []):
+            if nxt not in prev:
+                prev[nxt] = (cur, ln)
+                q.append(nxt)
+    if target not in prev:
+        return None
+    path, cur = [], target
+    while prev[cur] is not None:
+        p, ln = prev[cur]
+        path.append((p, cur, ln))
+        cur = p
+    return list(reversed(path))
+
+
 def find_path(db, endpoint_ids: list[int]) -> dict:
-    """Shortest paths (by hop count) joining the endpoints: from the first to each other one."""
-    graph = {}
-    for ln in links(db).get("links", []):
-        graph.setdefault(ln["a"], []).append((ln["b"], ln))
-        graph.setdefault(ln["b"], []).append((ln["a"], ln))
+    """Shortest L2 paths joining the endpoints. Where only a routed/MPLS core joins them,
+    the L2 parts on each side are used and the crossing is reported as an MPLS gap (PE to PE)."""
     if len(endpoint_ids) < 2:
         raise VlanError("Pick at least two devices to connect")
-    root, used, devices, missing = endpoint_ids[0], [], {endpoint_ids[0]}, []
+    lks = links(db).get("links", [])
+    states = _states(db)
+    l2, full = {}, {}
+    for ln in lks:
+        k = link_kind(states, ln)
+        ln = {**ln, "kind": k}
+        for g in ([l2, full] if k != "l3" else [full]):
+            g.setdefault(ln["a"], []).append((ln["b"], ln))
+            g.setdefault(ln["b"], []).append((ln["a"], ln))
+    name = {i: st[0].hostname for i, st in states.items()}
+    root, used, devices, missing, gaps = endpoint_ids[0], [], {endpoint_ids[0]}, [], []
     for target in endpoint_ids[1:]:
-        prev, q = {root: None}, deque([root])
-        while q:
-            cur = q.popleft()
-            if cur == target:
-                break
-            for nxt, ln in graph.get(cur, []):
-                if nxt not in prev:
-                    prev[nxt] = (cur, ln)
-                    q.append(nxt)
-        if target not in prev:
-            missing.append(target)
-            continue
-        cur = target
-        while prev[cur] is not None:
-            p, ln = prev[cur]
+        hops = _bfs(l2, root, target)
+        if hops is None:
+            hops = _bfs(full, root, target)
+            if hops is None:
+                missing.append(target)
+                continue
+        run = None
+        for a, b, ln in hops:
+            if ln["kind"] == "l3":
+                run = run or a
+                continue
+            if run is not None:
+                gaps.append({"from": run, "from_name": name.get(run), "to": a, "to_name": name.get(a)})
+                run = None
             if ln not in used:
                 used.append(ln)
-            devices.update({p, cur})
-            cur = p
-    return {"devices": sorted(devices), "links": used, "unreachable": missing}
+            devices.update({a, b})
+        if run is not None:
+            gaps.append({"from": run, "from_name": name.get(run), "to": target, "to_name": name.get(target)})
+        devices.add(target)
+    return {"devices": sorted(devices), "links": used, "unreachable": missing, "mpls_gaps": gaps}
 
 
 # ───────────────────────── plan, checks and commands ─────────────────────────
@@ -405,6 +498,8 @@ def plan(db, data: dict) -> dict:
         raise VlanError("VLAN ID must be a number")
     name = (data.get("name") or "").strip()
     checks, out, mst_seen = [], [], {}
+    stp_root = data.get("stp_root")
+    stp_seen = {}
 
     def chk(level, msg, device=None):
         checks.append({"level": level, "device": device, "msg": msg})
@@ -456,6 +551,10 @@ def plan(db, data: dict) -> dict:
             chk("warning", f"VTP server: creating VLAN {vid} here also sends it to the VTP clients in the domain", host)
         if stp.get("mst"):
             mst_seen[host] = stp.get("mst_map", {}).get(vid, 0)
+        nf = st.get("net") or netdetect.facts(d.vendor, "")
+        stp_seen[d.id] = {"host": host, "vendor": d.vendor, "mode": nf["stp"]["mode"],
+                          "prio": netdetect.stp_root_priority(nf, vid), "region": nf["stp"].get("region"),
+                          "best": min(nf["stp"]["priority"].values(), default=None)}
         both = set(map(port_key, r.get("tagged", []))) & set(map(port_key, r.get("untagged", [])))
         for k in both:
             chk("error", f"{ports.get(k, {}).get('name', k)} is ticked as both tagged and untagged", host)
@@ -464,7 +563,11 @@ def plan(db, data: dict) -> dict:
             if not p:
                 chk("error", f"{pn}: port not found in the latest backup", host); continue
             if p["mode"] in ("routed",):
-                chk("error", f"{p['name']}: routed port, cannot carry a VLAN", host); continue
+                if (st.get("net") or {}).get("mpls", {}).get("role"):
+                    chk("error", f"{p['name']}: routed MPLS core link. A VLAN cannot be trunked across MPLS; it needs an L2VPN service (VPWS/VPLS/EVPN) on the PE routers, planned for NCM 2.7", host)
+                else:
+                    chk("error", f"{p['name']}: routed port, cannot carry a VLAN", host)
+                continue
             if p["mode"] not in ("trunk", "hybrid"):
                 chk("error", f"{p['name']}: access port. NCM does not convert access ports to trunks; change the port mode first", host); continue
             if carries(p, vid):
@@ -510,6 +613,13 @@ def plan(db, data: dict) -> dict:
             old_access[p["name"]] = old
         dialect = DIALECT[d.vendor]
         cmds, rb = _cmds(dialect, vid, name, not exists, tagged, untagged, old_access, jname, frozenset(hybrid))
+        if stp_root and int(stp_root) == d.id:
+            rc = netdetect.root_command(d.vendor, vid, _root_prio(stp_seen[d.id]))
+            if not rc or stp_seen[d.id]["mode"] not in PVST:
+                chk("error", "STP root: NCM can set a per-VLAN root only on Cisco/Arista/Ruijie/Dell switches running PVST or Rapid-PVST", host)
+            elif stp_seen[d.id]["prio"] is None:
+                cmds = cmds + rc
+                rb = ["no " + rc[0].rsplit(" ", 1)[0]] + rb
         phase1, phase2 = _split_phases(dialect, cmds, untagged, hybrid)
         if not cmds:
             chk("info", "Nothing to change on this device", host)
@@ -517,12 +627,65 @@ def plan(db, data: dict) -> dict:
                     "tagged": tagged, "untagged": untagged, "commands": cmds, "rollback": rb,
                     "phase1": phase1, "phase2": phase2,
                     "backup_id": st["backup_id"], "backup_at": st["backup_at"]})
+    _stp_checks(chk, vid, stp_seen, stp_root, devs)
     if len(set(mst_seen.values())) > 1:
         chk("warning", "MST: VLAN %d maps to different instances on these devices (%s). Fix the MST region first, or traffic may block during reconvergence"
             % (vid, ", ".join(f"{h}: MSTI {i}" for h, i in mst_seen.items())))
     errors = sum(1 for c in checks if c["level"] == "error")
     return {"vlan": vid, "name": name, "checks": checks, "devices": out, "ok": errors == 0,
-            "changes": sum(1 for d in out if d["commands"])}
+            "changes": sum(1 for d in out if d["commands"]), "stp": _stp_summary(vid, stp_seen, stp_root)}
+
+
+def _root_prio(s):
+    """Priority for a new VLAN's root: the device's best configured priority, else 4096."""
+    return s["best"] if s.get("best") and s["best"] <= 24576 else 4096
+
+
+def _stp_suggest(stp_seen):
+    pv = [(s["best"], i) for i, s in stp_seen.items() if s["mode"] in PVST and s["best"] is not None]
+    return min(pv)[1] if pv else None
+
+
+def _stp_summary(vid, stp_seen, stp_root):
+    modes = sorted({s["mode"] or "unknown" for s in stp_seen.values()})
+    roots = [s["host"] for s in stp_seen.values() if s["prio"] is not None and s["mode"] in PVST]
+    sug = _stp_suggest(stp_seen)
+    return {"modes": modes, "configured_roots": roots, "suggested_root": sug,
+            "suggested_root_name": stp_seen[sug]["host"] if sug else None, "chosen_root": stp_root}
+
+
+def _stp_checks(chk, vid, stp_seen, stp_root, devs):
+    if stp_root and int(stp_root) not in stp_seen:
+        chk("error", "The STP root you chose is not one of the devices in this plan")
+    pv = {i: s for i, s in stp_seen.items() if s["mode"] in PVST}
+    ms = {i: s for i, s in stp_seen.items() if s["mode"] in ("mstp", "rstp", "stp")}
+    if pv and not stp_root and not any(s["prio"] is not None for s in pv.values()):
+        sug = _stp_suggest(stp_seen)
+        chk("warning", f"Spanning tree (PVST): VLAN {vid} gets its own spanning tree and no device here is set as its root, "
+                       f"so the root is elected by the lowest MAC address and traffic may take an unplanned path."
+                       + (f" Choose an STP root: NCM suggests {stp_seen[sug]['host']}, the root for other VLANs." if sug else " Choose an STP root."))
+    elif pv:
+        r = [s["host"] for s in pv.values() if s["prio"] is not None]
+        if r:
+            chk("info", f"Spanning tree (PVST): VLAN {vid} root priority is already set on {', '.join(r)}")
+    if pv and ms:
+        chk("warning", "Mixed spanning tree: PVST/Rapid-PVST devices (" + ", ".join(s["host"] for s in pv.values())
+            + ") meet MSTP/RSTP devices (" + ", ".join(s["host"] for s in ms.values())
+            + "). PVST and MST interoperate through the CIST only; keep the root for this VLAN inside the MST region or the PVST side consistently")
+    groups = {}
+    for s in ms.values():
+        if s["mode"] == "mstp" and s["region"]:
+            groups.setdefault(s["region"]["name"] or "default (no name set)", {}).setdefault(s["region"]["digest"], []).append(s["host"])
+    for name, by in groups.items():
+        if len(by) > 1:
+            chk("warning", f"MST region '{name}' is not the same on all devices (name, revision or VLAN mapping differ): "
+                + "; ".join(", ".join(h) for h in by.values()) + ". These switches form separate regions; fix the region before relying on it")
+        else:
+            inst = next(iter(ms.values()))["region"]["map"].get(vid, 0) if ms else 0
+            chk("info", f"MSTP region '{name}': VLAN {vid} runs in instance {inst} on every device; no region change is needed")
+    for s in stp_seen.values():
+        if s["mode"] == "none":
+            chk("warning", f"Spanning tree is off on {s['host']}: make sure this VLAN cannot form a loop", s["host"])
 
 
 # ───────────────────────── push and rollback ─────────────────────────

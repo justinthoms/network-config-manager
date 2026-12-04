@@ -1,6 +1,6 @@
 # Network Config Manager (NCM)
 
-[![Version](https://img.shields.io/badge/version-2.5.2-1f4fd8)](CHANGELOG.md)
+[![Version](https://img.shields.io/badge/version-2.6.0-1f4fd8)](CHANGELOG.md)
 [![Python](https://img.shields.io/badge/python-3.10%2B-3776ab)](#quick-start)
 [![Vendors](https://img.shields.io/badge/vendors-20-555)](#supported-vendors)
 [![License: MIT](https://img.shields.io/badge/license-MIT-green)](#license)
@@ -54,7 +54,7 @@ Built for NOC and network operations teams who want a simple, private alternativ
 
 ## VLAN map and VLAN provisioning
 
-The **VLANs** page shows where a VLAN runs (devices, ports, and gaps on links found with LLDP/CDP) and passes a new VLAN through the network in Manual or Automatic mode across Cisco, Arista, Huawei, H3C, Juniper, Aruba and Ruijie in one change. NCM only adds the VLAN (never replaces trunk lists or changes port modes), checks both ends of every link, VTP and MST first, pushes in two phases (trunks everywhere, then access ports), backs up before and after, and keeps a one-click rollback. Configuration changes are off until a Super Admin turns them on. Provisioning is **beta**: try it on a lab or a non-critical VLAN first.
+The **VLANs** page shows where a VLAN runs (devices, ports, and gaps on links found with LLDP/CDP) and passes a new VLAN through the network in Manual or Automatic mode across Cisco, Arista, Huawei, H3C, Juniper, Aruba and Ruijie in one change. NCM only adds the VLAN (never replaces trunk lists or changes port modes), checks both ends of every link, VTP and MST first, pushes in two phases (trunks everywhere, then access ports), backs up before and after, and keeps a one-click rollback. NCM detects each device's spanning tree mode (PVST, Rapid-PVST, MSTP), MST region and MPLS role from the backups and adapts its checks: STP root for new VLANs, MST region consistency, and MPLS cores (L2VPN across MPLS is next). Configuration changes are off until a Super Admin turns them on. Provisioning is **beta**: try it on a lab or a non-critical VLAN first.
 
 ## Quick start
 
