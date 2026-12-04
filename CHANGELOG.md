@@ -1,5 +1,10 @@
 # Changelog
 
+## 2.5.2 (December 2026)
+
+**Added**
+- **Google Drive folder layout**, like OneDrive: **By device** (`<folder>/<hostname>/`, as before) or **By date** (`<folder>/YYYY/MM/DD/`). Choose it on the Cloud page next to the Drive folder name. The Drive file list walks every folder under your Drive folder, so files from both layouts show after a change. Changing the layout does not move files already in Drive.
+
 ## 2.5.1 (December 2026)
 
 **Security**
