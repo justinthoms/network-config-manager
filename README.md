@@ -1,6 +1,6 @@
 # Network Config Manager (NCM)
 
-[![Version](https://img.shields.io/badge/version-2.5.1-1f4fd8)](CHANGELOG.md)
+[![Version](https://img.shields.io/badge/version-2.5.2-1f4fd8)](CHANGELOG.md)
 [![Python](https://img.shields.io/badge/python-3.10%2B-3776ab)](#quick-start)
 [![Vendors](https://img.shields.io/badge/vendors-20-555)](#supported-vendors)
 [![License: MIT](https://img.shields.io/badge/license-MIT-green)](#license)

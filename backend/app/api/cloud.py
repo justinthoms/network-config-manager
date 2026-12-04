@@ -26,6 +26,7 @@ class CredentialsIn(BaseModel):
 class SettingsIn(BaseModel):
     auto_sync: bool | None = None
     root_folder: str | None = Field(default=None, min_length=1, max_length=100)
+    layout: str | None = Field(default=None, pattern="^(hostname|date)$")
 
 
 def _drive_call(db, fn, *args, **kw):
@@ -100,9 +101,11 @@ def gdrive_settings(data: SettingsIn, db: Session = Depends(get_db),
         if name != gdrive.root_folder_name(db):
             store.set(db, gdrive.K_ROOT_NAME, name, commit=False)
             store.set(db, gdrive.K_FOLDERS, None, commit=False)
+    if data.layout is not None:
+        store.set(db, gdrive.K_LAYOUT, data.layout, commit=False)
     db.commit()
     record_audit(db, user, "GDRIVE_SETTINGS", "cloud", "gdrive",
-                 details=f"auto_sync={data.auto_sync};root={data.root_folder}")
+                 details=f"auto_sync={data.auto_sync};root={data.root_folder};layout={data.layout}")
     return gdrive.status(db)
 
 

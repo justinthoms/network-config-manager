@@ -52,6 +52,8 @@ K_ROOT_NAME = "gdrive.root_folder_name"
 K_FOLDERS = "gdrive.folder_cache"             # json {path: id}
 K_LAST_SYNC = "gdrive.last_sync_at"
 K_LAST_ERROR = "gdrive.last_error"
+K_LAYOUT = "gdrive.layout"                 # "hostname" | "date"
+LAYOUTS = ("hostname", "date")
 
 _token_cache: dict = {"token": None, "exp": 0.0}
 _lock = threading.Lock()
@@ -92,6 +94,12 @@ def root_folder_name(db) -> str:
     return store.get(db, K_ROOT_NAME) or settings.gdrive_root_folder or "NCM-Backups"
 
 
+def layout(db) -> str:
+    """hostname: <root>/<hostname>/file   date: <root>/YYYY/MM/DD/file"""
+    value = store.get(db, K_LAYOUT, "hostname")
+    return value if value in LAYOUTS else "hostname"
+
+
 def is_connected(db) -> bool:
     return bool(store.get(db, K_REFRESH))
 
@@ -108,6 +116,7 @@ def status(db) -> dict:
         "connected_at": store.get(db, K_CONNECTED_AT),
         "auto_sync": store.get(db, K_AUTO, "0") == "1",
         "root_folder": root_folder_name(db),
+        "layout": layout(db),
         "last_sync_at": store.get(db, K_LAST_SYNC),
         "last_error": store.get(db, K_LAST_ERROR),
         "redirect_uri": redirect_uri(),
@@ -256,25 +265,32 @@ def _find_or_create_folder(db, name: str, parent: str | None) -> str:
     return resp.json()["id"]
 
 
-def _folder_for(db, hostname: str) -> str:
+def _folder_for(db, hostname: str, when=None) -> str:
+    """Drive folder id for a backup: <root>/<hostname>/ or <root>/YYYY/MM/DD/ (layout setting)."""
     cache = store.get_json(db, K_FOLDERS, {}) or {}
     root_name = root_folder_name(db)
-    root_key = f"/{root_name}"
-    if root_key not in cache:
-        cache[root_key] = _find_or_create_folder(db, root_name, None)
-    key = f"{root_key}/{hostname}"
-    if key not in cache:
-        cache[key] = _find_or_create_folder(db, hostname, cache[root_key])
+    parts = [root_name]
+    if layout(db) == "date":
+        when = when or utcnow()
+        parts += [f"{when:%Y}", f"{when:%m}", f"{when:%d}"]
+    else:
+        parts.append(hostname)
+    key, parent = "", None
+    for name in parts:
+        key += "/" + name
+        if key not in cache:
+            cache[key] = _find_or_create_folder(db, name, parent)
+        parent = cache[key]
     store.set_json(db, K_FOLDERS, cache)
-    return cache[key]
+    return parent
 
 
-def upload_file(db, path: Path, hostname: str, drive_name: str | None = None) -> dict:
+def upload_file(db, path: Path, hostname: str, drive_name: str | None = None, when=None) -> dict:
     """Upload one local file into <root>/<hostname>/. Retries once if a cached folder vanished."""
     content = path.read_bytes()
     name = drive_name or path.name
     for attempt in range(2):
-        folder = _folder_for(db, hostname)
+        folder = _folder_for(db, hostname, when)
         boundary = "ncm-boundary-7d1f"
         meta = json.dumps({"name": name, "parents": [folder], "description": f"NCM backup of {hostname}"})
         body = (
@@ -299,8 +315,8 @@ def upload_backup(db, backup, hostname: str) -> dict:
     path = Path(backup.file_path)
     if not path.is_file():
         raise DriveError("Backup file is missing on disk")
-    stamp = (backup.created_at or utcnow()).strftime("%Y%m%d_%H%M%S")
-    result = upload_file(db, path, hostname, f"{hostname}_{stamp}.conf")
+    when = backup.created_at or utcnow()
+    result = upload_file(db, path, hostname, f"{hostname}_{when:%Y%m%d_%H%M%S}.conf", when)
     backup.gdrive_file_id = result["id"]
     backup.gdrive_synced_at = utcnow()
     store.set(db, K_LAST_SYNC, utcnow().isoformat(), commit=False)
@@ -319,8 +335,8 @@ def _find_folder(db, name: str, parent: str | None = None) -> str | None:
     return files[0]["id"] if files else None
 
 
-# Cap on per-device sub-folders folded into one list query, to keep the Drive
-# query string well within limits. NCM lists one level deep (root/<device>/file).
+# Cap on sub-folders folded into one list query, to keep the Drive query string
+# well within limits (newest date folders / device folders first).
 _SUBFOLDER_CAP = 150
 
 
@@ -328,19 +344,42 @@ def list_files(db, limit: int = 100) -> list[dict]:
     """Backups under the Drive folder configured on the Cloud page, and nothing
     else. NCM's OAuth scope (drive.file) can see every file the app created in
     the account, which may include other NCM installs that share the same Google
-    account — so the list is scoped to this install's own folder only. Returns an
-    empty list if that folder does not exist in Drive yet."""
+    account, so the list is scoped to this install's own folder. Works for both
+    layouts: <root>/<hostname>/ and <root>/YYYY/MM/DD/ (and a mix, after the
+    layout was changed). Returns an empty list if that folder does not exist yet."""
     root_name = root_folder_name(db)
     root_id = _find_folder(db, root_name, None)
     if not root_id:
         return []
-    subs = _request(db, "GET", f"{API}/files", params={
-        "q": f"mimeType='{FOLDER_MIME}' and '{root_id}' in parents and trashed=false",
-        "fields": "files(id,name)", "pageSize": 1000,
-    })
-    _raise_for(subs, "List folders")
-    sub_map = {s["id"]: s["name"] for s in subs.json().get("files", [])}
-    parent_ids = [root_id] + list(sub_map)[:_SUBFOLDER_CAP]
+    # every folder NCM created, in one or a few pages, then the sub-tree of the root
+    folders, token = [], None
+    for _ in range(10):
+        params = {"q": f"mimeType='{FOLDER_MIME}' and trashed=false", "fields": "nextPageToken,files(id,name,parents)",
+                  "pageSize": 1000}
+        if token:
+            params["pageToken"] = token
+        r = _request(db, "GET", f"{API}/files", params=params)
+        _raise_for(r, "List folders")
+        data = r.json()
+        folders += data.get("files", [])
+        token = data.get("nextPageToken")
+        if not token:
+            break
+    children = {}
+    for f in folders:
+        for p in f.get("parents") or []:
+            children.setdefault(p, []).append(f)
+    path = {root_id: root_name}
+    stack = [root_id]
+    while stack:
+        cur = stack.pop()
+        for c in children.get(cur, []):
+            if c["id"] not in path:
+                path[c["id"]] = f"{path[cur]}/{c['name']}"
+                stack.append(c["id"])
+    # newest folders first: YYYY/MM/DD paths sort by date; device folders follow
+    subs = sorted((k for k in path if k != root_id), key=lambda k: path[k], reverse=True)
+    parent_ids = [root_id] + subs[:_SUBFOLDER_CAP]
     clause = " or ".join(f"'{pid}' in parents" for pid in parent_ids)
     resp = _request(db, "GET", f"{API}/files", params={
         "q": f"mimeType!='{FOLDER_MIME}' and trashed=false and ({clause})",
@@ -352,11 +391,10 @@ def list_files(db, limit: int = 100) -> list[dict]:
     out = []
     for f in resp.json().get("files", []):
         parent = (f.get("parents") or [None])[0]
-        folder = f"{root_name}/{sub_map[parent]}" if parent in sub_map else root_name
         out.append({
             "id": f["id"], "name": f["name"], "size": int(f.get("size") or 0),
             "created_at": f.get("createdTime"), "link": f.get("webViewLink"),
-            "folder": folder,
+            "folder": path.get(parent, root_name),
         })
     return out
 

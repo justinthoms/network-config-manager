@@ -2107,7 +2107,7 @@ function renderCloud() {
   $('cloudBody').innerHTML = `
     <div class="panel"><div class="panel-body">
       <div class="drive-hero">${logo}<div style="flex:1;min-width:240px"><h2>${esc(c.account_email || 'Google Drive connected')}</h2>
-        <p>Connected ${esc(ago(c.connected_at))}. Backups go to <span class="mono">${esc(c.root_folder)}/&lt;hostname&gt;/</span></p></div>
+        <p>Connected ${esc(ago(c.connected_at))}. Backups go to <span class="mono">${esc(c.root_folder)}/${c.layout === 'date' ? 'YYYY/MM/DD' : '&lt;hostname&gt;'}/</span></p></div>
         <div class="toolbar">${can('cloud.sync') ? `<button class="btn btn-primary" onclick="syncDrive(this)" ${c.pending_backups ? '' : 'disabled'}>${ico('up')}Upload ${c.pending_backups} pending</button>` : ''}
         <a class="btn" href="https://drive.google.com/drive/search?q=${encodeURIComponent(c.root_folder)}" target="_blank" rel="noopener">${ico('ext')}Open Drive</a></div>
       </div>
@@ -2123,9 +2123,12 @@ function renderCloud() {
       <label class="switch"><input type="checkbox" id="g_auto" ${c.auto_sync ? 'checked' : ''} onchange="saveDriveSettings({auto_sync:this.checked})"><span class="track"></span>Upload every new backup automatically</label>
       <p class="muted" style="font-size:.85rem;margin:6px 0 16px 48px">Runs in the background right after each successful backup. Retention cleanup on disk never deletes Drive copies.</p>
       <div style="display:flex;gap:10px;align-items:end;flex-wrap:wrap"><label class="f" style="width:280px">Drive folder name<input class="input" id="g_root" value="${esc(c.root_folder)}"></label>
-      <button class="btn" onclick="saveDriveSettings({root_folder:$('g_root').value.trim()})">Save folder</button>
+      <label class="f" style="width:290px">Folder layout<select class="input" id="g_layout">
+        <option value="hostname" ${c.layout !== 'date' ? 'selected' : ''}>By device (folder/hostname/)</option>
+        <option value="date" ${c.layout === 'date' ? 'selected' : ''}>By date (folder/YYYY/MM/DD/)</option></select></label>
+      <button class="btn" onclick="saveDriveSettings({root_folder:$('g_root').value.trim(), layout:$('g_layout').value})">Save</button>
       <span style="flex:1"></span><button class="btn btn-danger" onclick="disconnectDrive()">Disconnect</button></div>
-      <p class="muted" style="font-size:.82rem;margin-top:8px">New backups go to this folder in Drive (one sub-folder per device). Only files in this folder are shown below. Renaming it does not move files already in Drive — those stay in the old folder, which you can open from Drive.</p>
+      <p class="muted" style="font-size:.82rem;margin-top:8px">New backups go to this folder in Drive, in one sub-folder per device or per day (YYYY/MM/DD). Only files in this folder are shown below. Changing the name or layout does not move files already in Drive; they stay where they are.</p>
     </div></div>` : ''}
     <div class="panel"><div class="panel-head"><div><h3>Files in Google Drive</h3><p>Most recent uploads by NCM</p></div><button class="btn btn-sm" onclick="loadDriveFiles()">${ico('refresh')}Refresh</button></div>
       <div class="table-wrap" id="driveFiles"><div class="panel-body"><div class="skel"></div></div></div></div>`;
