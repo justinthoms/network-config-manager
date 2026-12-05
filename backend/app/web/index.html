@@ -9,12 +9,19 @@
 <title>NCM - Network Config Manager</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Source+Sans+3:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Source+Sans+3:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Inter:wght@400;500;600;700&family=DM+Sans:opsz,wght@9..40,400;9..40,500;9..40,700&family=Gelasio:ital,wght@0,400;0,600;1,400&display=swap" rel="stylesheet">
 <link rel="icon" type="image/svg+xml" href="/static/icons/ncm.svg">
 <link rel="icon" type="image/png" sizes="32x32" href="/static/icons/favicon-32.png">
 <link rel="apple-touch-icon" href="/static/icons/apple-touch-icon.png">
 <link rel="manifest" href="/static/icons/manifest.webmanifest">
 <meta name="theme-color" content="#1f4fd8">
+<script>
+  // Apply the last used look before the page paints; the server copy is applied after sign-in.
+  (function () { try {
+    var d = document.documentElement, l = localStorage.getItem('ncm_look') || (localStorage.getItem('ncm_theme') === 'dark' ? 'classic-dark' : 'classic-light');
+    d.dataset.look = l; d.dataset.theme = (l === 'classic-dark' || l === 'noc' || l === 'bento') ? 'dark' : 'light';
+  } catch (e) {} })();
+</script>
 <style>
 *,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
 :root{
@@ -58,6 +65,158 @@ a{color:var(--signal)}
 .mono{font-family:var(--mono);font-size:.86em}
 .muted{color:var(--muted)}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+
+
+/* ══════════════ looks (2.7): colours + layout per user ══════════════ */
+html[data-look="noc"]{
+  --sans:'Inter','Source Sans 3',system-ui,sans-serif;
+  --paper:#090e1b; --surface:#0f1628; --raised:#141d33; --line:#1a2442; --line-2:#28355a;
+  --text:#e6ebf5; --text-2:#c2cbe0; --muted:#7f8aa6; --ink:#070b16;
+  --signal:#6b8cff; --signal-2:#88a3ff; --signal-soft:#16224a;
+  --link:#3fd18f; --link-soft:#0f2a20; --act:#f5a524; --act-soft:#33270d; --fault:#ff6b6b; --fault-soft:#3a1820; --idle:#4f5b78;
+  --r-lg:14px;
+}
+html[data-look="topology"]{
+  --sans:'DM Sans','Source Sans 3',system-ui,sans-serif;
+  --paper:#eef2f7; --surface:#ffffff; --raised:#f6f8fb; --line:#e4e7ec; --line-2:#d0d5dd;
+  --signal:#1f4fd8; --signal-2:#1a42b8; --signal-soft:#eef3ff; --r-lg:14px;
+}
+html[data-look="paper"]{
+  --sans:'Inter','Source Sans 3',system-ui,sans-serif;
+  --paper:#f3efe6; --surface:#fffdf8; --raised:#f8f4ea; --line:#e6dfcf; --line-2:#d6cdb8;
+  --text:#1d1b16; --text-2:#3d382e; --muted:#6b6457; --ink:#1d1b16;
+  --signal:#0f6e5f; --signal-2:#0b5a4d; --signal-soft:#e1efe9;
+  --link:#0f7a55; --link-soft:#e1f1e8; --act:#a8620a; --act-soft:#f8ecd6; --fault:#b4532a; --fault-soft:#f8e5dc; --idle:#a39b8a;
+  --r-lg:16px; --focus:0 0 0 3px rgba(15,110,95,.25);
+}
+html[data-look="bento"]{
+  --sans:'DM Sans','Source Sans 3',system-ui,sans-serif;
+  --paper:#101217; --surface:#171a22; --raised:#1e222c; --line:#232735; --line-2:#323849;
+  --text:#eceff4; --text-2:#c6cbd6; --muted:#8b93a7; --ink:#0b0d11;
+  --signal:#c6f36b; --signal-2:#d4f78b; --signal-soft:#2a3315;
+  --link:#5fd38d; --link-soft:#14301f; --act:#ffb547; --act-soft:#3a2a10; --fault:#ff7b7b; --fault-soft:#3a1d1d; --idle:#5b6274;
+  --r-lg:20px; --r:14px; --r-sm:10px; --focus:0 0 0 3px rgba(198,243,107,.3);
+}
+html[data-look="bento"] .btn-primary,html[data-look="bento"] .chip.on,html[data-look="bento"] .seg button.on{color:#16210a}
+html[data-look="bento"] .btn-primary:hover{color:#16210a}
+html[data-look="bento"] .avatar{background:var(--signal);color:#16210a}
+
+/* top bar variants */
+html[data-look="paper"] .appbar{background:var(--paper)}
+html[data-look="paper"] .page-head h1{font-family:Gelasio,Georgia,serif;font-weight:400;font-size:2.4rem;letter-spacing:-.01em}
+html[data-look="paper"] .page-head h1 em{color:var(--signal)}
+html[data-look="paper"] .panel-head h3{font-size:.8rem;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);font-weight:650}
+html[data-look="bento"] .appbar{background:var(--paper);border-bottom-color:var(--line)}
+html[data-look="bento"] .tabs{align-items:center;gap:2px}
+html[data-look="bento"] .tabs button{height:36px;border-bottom:0;border-radius:20px;padding:0 11px}
+html[data-look="bento"] .tabs button.active{background:var(--raised);color:var(--text);border:0}
+
+/* sidebar variants: NOC Night and Topology */
+html[data-look="noc"] .appbar,html[data-look="topology"] .appbar{position:fixed;left:0;top:0;bottom:0;width:228px;height:auto;flex-direction:column;align-items:stretch;gap:18px;padding:20px 14px;border-bottom:0;border-right:1px solid var(--line);overflow-y:auto}
+html[data-look="noc"] .appbar{background:var(--ink)}
+html[data-look="noc"] .logo,html[data-look="topology"] .logo{padding:0 8px}
+html[data-look="noc"] .tabs,html[data-look="topology"] .tabs{flex-direction:column;height:auto;overflow:visible;gap:2px}
+html[data-look="noc"] .tabs button,html[data-look="topology"] .tabs button{height:40px;padding:0 12px;border-bottom:0;border-radius:10px;justify-content:flex-start}
+html[data-look="noc"] .tabs button.active,html[data-look="topology"] .tabs button.active{background:var(--signal-soft);color:var(--signal)}
+html[data-look="noc"] .tabs .count,html[data-look="topology"] .tabs .count{margin-left:auto}
+html[data-look="noc"] .appbar-right,html[data-look="topology"] .appbar-right{margin:auto 0 0;flex-wrap:wrap;gap:8px}
+html[data-look="noc"] .gsearch,html[data-look="topology"] .gsearch{display:block;width:100%;order:-1}
+html[data-look="noc"] .gsearch input,html[data-look="topology"] .gsearch input{width:100%}
+html[data-look="noc"] .umenu-pop,html[data-look="topology"] .umenu-pop{top:auto;bottom:44px;left:0;right:auto}
+html[data-look="noc"] #appShell .main,html[data-look="topology"] #appShell .main{margin-left:228px}
+@media (max-width:900px){
+  html[data-look="noc"] .appbar,html[data-look="topology"] .appbar{position:sticky;bottom:auto;width:auto;height:64px;flex-direction:row;align-items:center;padding:0 12px;border-right:0;border-bottom:1px solid var(--line);gap:12px}
+  html[data-look="noc"] .tabs,html[data-look="topology"] .tabs{flex-direction:row;height:100%;overflow-x:auto}
+  html[data-look="noc"] .tabs button,html[data-look="topology"] .tabs button{height:100%;border-radius:0}
+  html[data-look="noc"] .appbar-right,html[data-look="topology"] .appbar-right{margin:0 0 0 auto;flex-wrap:nowrap}
+  html[data-look="noc"] .gsearch,html[data-look="topology"] .gsearch{display:none}
+  html[data-look="noc"] .umenu-pop,html[data-look="topology"] .umenu-pop{top:44px;bottom:auto;right:0;left:auto}
+  html[data-look="noc"] #appShell .main,html[data-look="topology"] #appShell .main{margin-left:0}
+}
+
+/* ── overview layouts ── */
+.lx-kpis{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:14px;margin-bottom:16px}
+@media (max-width:1100px){.lx-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.lx-k{background:var(--surface);border:1px solid var(--line);border-radius:var(--r-lg);padding:16px 18px;position:relative;overflow:hidden;min-height:112px}
+.lx-k .l{font-size:.74rem;color:var(--muted);font-weight:600;letter-spacing:.05em;text-transform:uppercase}
+.lx-k .v{font-size:2.15rem;font-weight:700;letter-spacing:-.02em;line-height:1.15;margin-top:6px;font-variant-numeric:tabular-nums}
+.lx-k .d{font-size:.82rem;color:var(--muted)}
+.lx-k .sp{position:absolute;right:14px;top:46px;opacity:.9}@media(max-width:700px){.lx-k .sp{display:none}}
+.lx-k.bad{border-color:color-mix(in srgb,var(--fault) 35%,var(--line))}.lx-k.bad .v{color:var(--fault)}
+.lx-row{display:grid;gap:16px;margin-bottom:16px}
+@media (max-width:1100px){.lx-row{grid-template-columns:1fr!important}}
+.lx-p{background:var(--surface);border:1px solid var(--line);border-radius:var(--r-lg);padding:18px 20px;min-width:0}
+.lx-p h3{font-size:.95rem;font-weight:650;display:flex;align-items:center;gap:10px;margin-bottom:14px}
+.lx-p h3 .r{margin-left:auto;font-weight:500;color:var(--muted);font-size:.8rem}
+.lx-leg{display:flex;gap:16px;font-size:.8rem;color:var(--muted);margin-bottom:8px;flex-wrap:wrap}.lx-leg i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:6px;vertical-align:-1px}
+.lx-ev{display:grid;grid-template-columns:62px 1fr;gap:10px;padding:9px 0;border-bottom:1px solid var(--line);font-size:.88rem}.lx-ev:last-child{border:0}
+.lx-ev time{font-family:var(--mono);font-size:.76rem;color:var(--muted);padding-top:2px}.lx-ev b{font-weight:600}.lx-ev small{display:block;color:var(--muted);font-size:.8rem;margin-top:1px}
+.lx-dot{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:7px;vertical-align:1px}
+.lx-sites{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:16px}
+.lx-site b{font-size:.78rem;color:var(--text-2);letter-spacing:.04em;text-transform:uppercase}.lx-site small{color:var(--muted);font-size:.74rem;margin-left:6px}
+.lx-cells{display:grid;grid-template-columns:repeat(8,1fr);gap:5px;margin-top:8px}
+.lx-cells i{aspect-ratio:1;border-radius:4px;background:var(--link);cursor:pointer}
+.lx-cells i.w{background:var(--act)}.lx-cells i.c{background:var(--fault)}.lx-cells i.n{background:var(--line-2)}
+.lx-chg{display:flex;align-items:center;gap:10px;padding:9px 0;border-bottom:1px solid var(--line);font-size:.88rem}.lx-chg:last-child{border:0}
+.lx-chg .t{font-family:var(--mono);font-size:.76rem;color:var(--muted);width:64px;flex:none}
+.lx-chg b{font-weight:600;display:block}.lx-chg small{color:var(--muted);font-size:.8rem;display:block}.lx-chg .x{margin-left:auto;flex:none}
+.lx-empty{color:var(--muted);font-size:.9rem;padding:10px 0}
+
+/* paper */
+.px-lead{font-size:1.15rem;color:var(--text-2);max-width:62rem;line-height:1.55;margin:-6px 0 26px}.px-lead b{color:var(--text)}.px-lead .bad{color:var(--fault);font-weight:600}
+.px-stats{display:grid;grid-template-columns:repeat(5,1fr);border-top:1px solid var(--line-2);border-bottom:1px solid var(--line-2);margin-bottom:26px}
+@media (max-width:1000px){.px-stats{grid-template-columns:repeat(2,1fr)}}
+.px-st{padding:18px 20px;border-left:1px solid var(--line-2)}.px-st:first-child{border-left:0;padding-left:0}
+.px-st .n{font:400 2.7rem/1.1 Gelasio,Georgia,serif;font-variant-numeric:tabular-nums}.px-st .l{font-size:.85rem;color:var(--muted)}.px-st svg{margin-top:8px}
+.px-tl{position:relative;padding-left:26px}.px-tl:before{content:"";position:absolute;left:6px;top:6px;bottom:6px;width:2px;background:var(--line)}
+.px-ti{position:relative;padding-bottom:18px}.px-ti:last-child{padding-bottom:0}.px-ti:before{content:"";position:absolute;left:-25px;top:5px;width:12px;height:12px;border-radius:50%;background:var(--surface);border:3px solid var(--c)}
+.px-ti .h{display:flex;align-items:center;gap:10px;font-size:.95rem}.px-ti .h b{font-weight:600}.px-ti .h time{margin-left:auto;font-family:var(--mono);font-size:.76rem;color:var(--muted)}
+.px-ti .snip{margin-top:8px}
+.px-vrow{display:grid;grid-template-columns:30px 110px 1fr 40px;align-items:center;gap:12px;padding:6px 0;font-size:.93rem}
+.px-bar{height:10px;background:var(--raised);border-radius:5px;overflow:hidden;border:1px solid var(--line)}.px-bar i{display:block;height:100%;border-radius:5px}
+.px-cloud{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-top:22px}
+.px-cl{border:1px solid var(--line);border-radius:12px;padding:16px}.px-cl b{display:block}.px-cl small{color:var(--muted);font-size:.8rem}.px-cl .n{font:400 1.9rem Gelasio,Georgia,serif;margin-top:6px}
+
+/* topology */
+.tx-grid{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:16px}
+@media (max-width:1150px){.tx-grid{grid-template-columns:1fr}}
+.tx-map{background:var(--surface);border:1px solid var(--line);border-radius:var(--r-lg);position:relative;overflow:hidden;background-image:radial-gradient(var(--line) 1.2px,transparent 1.4px);background-size:22px 22px;min-height:520px}
+.tx-map svg{display:block;width:100%;height:auto}
+.tx-map .node{cursor:pointer}
+.tx-leg{position:absolute;left:14px;bottom:12px;display:flex;gap:14px;font-size:.78rem;color:var(--text-2);background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:7px 12px}.tx-leg i{display:inline-block;width:18px;height:4px;border-radius:2px;margin-right:6px;vertical-align:2px}
+.tx-side{background:var(--surface);border:1px solid var(--line);border-radius:var(--r-lg);padding:20px;display:flex;flex-direction:column;gap:16px;min-width:0}
+.tx-side .h4{font-size:.72rem;font-weight:700;color:var(--muted);letter-spacing:.08em;text-transform:uppercase}
+.tx-g{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}.tx-g div{border:1px solid var(--line);border-radius:10px;padding:10px;text-align:center}.tx-g small{display:block;font-size:.72rem;color:var(--muted)}.tx-g b{font-size:1.05rem}
+.tx-kv{display:grid;grid-template-columns:110px 1fr;gap:7px 10px;font-size:.86rem}.tx-kv span{color:var(--muted)}.tx-kv b{font-weight:600;min-width:0;overflow-wrap:anywhere}
+.tx-nolinks{padding:28px}.tx-nolinks .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:10px;margin-top:18px}
+.tx-card{display:flex;align-items:center;gap:10px;border:1px solid var(--line);border-radius:10px;padding:10px;background:var(--surface);cursor:pointer;text-align:left}
+.tx-card.on{border-color:var(--signal);box-shadow:0 0 0 2px var(--signal-soft)}
+
+/* bento */
+.bx{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));grid-auto-rows:minmax(112px,auto);gap:14px}
+@media (max-width:1100px){.bx{grid-template-columns:repeat(6,minmax(0,1fr))}.bx>*{grid-column:span 6!important}}
+.bc{background:var(--surface);border:1px solid var(--line);border-radius:var(--r-lg);padding:18px 20px;position:relative;overflow:hidden;min-width:0}
+.bc h3{font-size:.85rem;font-weight:600;color:var(--muted);display:flex;align-items:center;gap:8px}.bc h3 b{margin-left:auto;color:var(--text);font-weight:700}
+.bc .big{font-size:3.2rem;font-weight:700;letter-spacing:-.03em;line-height:1}.bc .mid{font-size:2.1rem;font-weight:700;letter-spacing:-.02em}
+.bc.lime{background:var(--signal);border:0;color:#16210a}.bc.lime h3,.bc.lime .muted{color:#3d5418}
+.bc.violet{background:#2a1f4d;border-color:#3b2d6b}.bc.violet h3,.bc.violet .muted{color:#b9acd9}
+.bc.coral{background:#3a1d1d;border-color:#572929}.bc.coral h3,.bc.coral .muted{color:#e2b3b3}
+.bc .ring{position:absolute;right:20px;top:50%;transform:translateY(-50%)}
+.bx-hm{display:grid;grid-template-rows:repeat(7,1fr);grid-auto-flow:column;gap:4px;margin-top:12px;height:140px}.bx-hm i{border-radius:3px;background:var(--raised)}
+.bx-vt{display:grid;grid-template-columns:repeat(auto-fill,minmax(120px,1fr));gap:8px;margin-top:12px}.bx-vt div{background:var(--raised);border-radius:12px;padding:9px 10px;display:flex;align-items:center;gap:8px;font-size:.8rem;font-weight:600;min-width:0}.bx-vt b{margin-left:auto}
+.bx-list{display:flex;flex-direction:column;gap:7px;margin-top:12px}.bx-list>div{display:flex;align-items:center;gap:10px;font-size:.86rem;background:var(--raised);border-radius:10px;padding:8px 10px;min-width:0}
+.bx-list>div span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.bx-list .x{margin-left:auto;flex:none}
+.bx-ask{display:flex;flex-direction:column;gap:8px;margin-top:12px}.bx-ask button{text-align:left;background:var(--raised);border:1px solid var(--line);border-radius:12px;padding:9px 12px;font-size:.86rem;color:var(--text-2)}
+.bx-ask button:hover{border-color:var(--signal);color:var(--text)}
+
+/* appearance picker */
+.look-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
+@media (max-width:900px){.look-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.look-card{border:1.5px solid var(--line);border-radius:14px;overflow:hidden;background:var(--surface);text-align:left;padding:0;display:flex;flex-direction:column}
+.look-card:hover{border-color:var(--line-2)}.look-card.on{border-color:var(--signal);box-shadow:0 0 0 3px var(--signal-soft)}
+.look-pv{height:104px;display:grid;position:relative}
+.look-pv .nv{position:absolute}.look-pv .cd{position:absolute;border-radius:5px}
+.look-card .nm{padding:10px 12px 12px}.look-card .nm b{display:block;font-size:.95rem}.look-card .nm span{font-size:.8rem;color:var(--muted)}
 
 /* ── buttons & inputs ── */
 .btn{display:inline-flex;align-items:center;gap:7px;height:36px;padding:0 14px;border-radius:var(--r-sm);
@@ -715,7 +874,7 @@ pre.code .mask{background:var(--fault-soft);color:var(--fault);border-radius:4px
           <button data-page="roadmap"><svg class="ico"><use href="#i-map"/></svg>Roadmap</button>
           <hr>
           <div class="muted" style="font-size:.78rem;padding:2px 12px 6px" id="menuVersion"></div>
-          <button onclick="toggleTheme()" id="themeBtn"><svg class="ico"><use href="#i-moon"/></svg><span>Dark mode</span></button>
+          <button onclick="$('userMenu').classList.add('hidden');showPage('profile');setTimeout(() => $('appearancePanel').scrollIntoView({block:'start'}), 80)" id="themeBtn"><svg class="ico"><use href="#i-moon"/></svg><span>Appearance…</span></button>
           <button onclick="logout()"><svg class="ico"><use href="#i-logout"/></svg>Sign out</button>
         </div>
       </div>
@@ -729,12 +888,14 @@ pre.code .mask{background:var(--fault-soft);color:var(--fault);border-radius:4px
       <!-- OVERVIEW -->
       <section id="page-dashboard" class="page">
         <div class="page-head">
-          <div><h1>Overview</h1><p id="ovSub">Configuration backups across all sites</p></div>
+          <div><h1 id="ovTitle">Overview</h1><p id="ovSub">Configuration backups across all sites</p></div>
           <div class="toolbar">
             <select class="input" id="ovRange" style="width:150px" onchange="loadSummary()"><option value="7">Last 7 days</option><option value="14" selected>Last 14 days</option><option value="30">Last 30 days</option></select>
             <button class="btn btn-primary" data-permission="backups.run" id="backupAllBtn" onclick="backupAll(this)"><svg><use href="#i-play"/></svg>Back up all devices</button>
           </div>
         </div>
+        <div id="ovAlt" class="hidden"></div>
+        <div id="ovClassic">
         <div class="ov-stats">
           <div class="ov-stat"><div><span class="l">Devices</span><b id="stDevices">—</b></div><div class="note" id="stDevicesNote"></div></div>
           <div class="ov-stat"><div><span class="l">Success rate</span><b id="stRate">—</b></div><svg class="spark" id="spRate"></svg></div>
@@ -762,6 +923,7 @@ pre.code .mask{background:var(--fault-soft);color:var(--fault);border-radius:4px
               <div id="ovChanges"></div>
             </div>
           </div>
+        </div>
         </div>
       </section>
 
@@ -939,7 +1101,9 @@ pre.code .mask{background:var(--fault-soft);color:var(--fault);border-radius:4px
 
       <!-- PROFILE -->
       <section id="page-profile" class="page">
-        <div class="page-head"><div><h1>My profile</h1><p>Your account, and which AI provider and model NCM uses for you.</p></div></div>
+        <div class="page-head"><div><h1>My profile</h1><p>Your account, how NCM looks for you, and which AI provider and model NCM uses for you.</p></div></div>
+        <div class="panel" id="appearancePanel"><div class="panel-head"><div><h3>Appearance</h3><p>Layout and colours, saved to your account so they follow you to every browser</p></div><div id="lookDefault"></div></div>
+          <div class="panel-body"><div class="look-grid" id="lookGrid"></div></div></div>
         <div class="profile-grid">
           <div>
             <div class="panel"><div class="panel-head"><h3>Account</h3><span class="pill info plain" id="pfRole"></span></div><div class="panel-body">
@@ -1336,7 +1500,7 @@ function refreshCurrent(fromNav) {
   if (n === 'roadmap') renderRoadmap();
   if (n === 'vlans') loadVlans();
   if (n === 'ai') loadAI();
-  if (n === 'profile') loadProfile();
+  if (n === 'profile') { loadProfile(); renderLookPicker(); }
 }
 async function bootData() {
   try { S.logos = await (await fetch('/api/meta/vendor-logos')).json(); } catch (_) { S.logos = {}; }
@@ -1349,6 +1513,7 @@ async function bootData() {
   updateChatFab();
   fillDeviceSelects();
   loadVersion();
+  apiJSON('/api/ui/appearance').then(a => { S.appearance = a; applyLook(a.look); }).catch(() => {});
 }
 
 // ───────────── overview ─────────────
@@ -1368,10 +1533,14 @@ async function loadSummary() {
     spark('spChanges', d.activity.map(a => a.changes), 'var(--signal)');
     spark('spFailed', d.activity.map(a => a.failed), 'var(--fault)');
     $('navFailed').textContent = d.failed_open; $('navFailed').classList.toggle('hidden', !d.failed_open);
-    $('ovSub').textContent = d.failed_open ? `${d.failed_open} device${d.failed_open > 1 ? 's' : ''} failed the last backup` :
-      d.devices ? 'Configuration backups across all sites' : 'Add your first device to start taking backups';
-    renderOvDevices(d.ports); renderDonut(d); renderOvChanges(d.recent_changes); renderActivity(d.activity);
+    classicSub(d);
+    renderOvDevices(d.ports); renderDonut(d); renderOvChanges(d.recent_changes);
+    if (isClassic()) renderActivity(d.activity); else renderOvAlt();
   } catch (e) { if (e.message !== 'Unauthorized') toast(e.message, 'err'); }
+}
+function classicSub(d) {
+  $('ovSub').textContent = d.failed_open ? `${d.failed_open} device${d.failed_open > 1 ? 's' : ''} failed the last backup` :
+    d.devices ? 'Configuration backups across all sites' : 'Add your first device to start taking backups';
 }
 function spark(id, vals, color, fixedMax) {
   const el = $(id); if (!el) return;
@@ -3607,18 +3776,263 @@ function renderRoadmap() {
 }
 
 // ───────────── theme, keys, boot ─────────────
-function applyTheme(t) {
-  document.documentElement.dataset.theme = t; localStorage.setItem('ncm_theme', t);
-  $('themeBtn').innerHTML = t === 'dark' ? `${ico('sun')}<span>Light mode</span>` : `${ico('moon')}<span>Dark mode</span>`;
-  document.querySelector('meta[name=theme-color]').content = t === 'dark' ? '#171b23' : '#1f4fd8';
+// ───────────── looks: layout + colours, per user (2.7) ─────────────
+const LOOKS = [
+  { id:'classic-light', name:'Classic Light', note:'The NCM you know, light', dark:false, side:false, c:{ bg:'#f6f7f9', bar:'#ffffff', card:'#ffffff', line:'#e4e7ec', acc:'#1f4fd8', ink:'#101828' } },
+  { id:'classic-dark',  name:'Classic Dark',  note:'The NCM you know, dark',  dark:true,  side:false, c:{ bg:'#0f1218', bar:'#171b23', card:'#171b23', line:'#272d39', acc:'#6b8cff', ink:'#e8ecf3' } },
+  { id:'noc',           name:'NOC Night',     note:'Sidebar, live events, site health grid', dark:true, side:true, c:{ bg:'#090e1b', bar:'#070b16', card:'#0f1628', line:'#1a2442', acc:'#3fd18f', ink:'#e6ebf5' } },
+  { id:'paper',         name:'Paper Ops',     note:'Morning summary and change timeline', dark:false, side:false, c:{ bg:'#f3efe6', bar:'#f3efe6', card:'#fffdf8', line:'#e6dfcf', acc:'#0f6e5f', ink:'#1d1b16' } },
+  { id:'topology',      name:'Topology',      note:'Network map first, device details beside it', dark:false, side:true, c:{ bg:'#eef2f7', bar:'#ffffff', card:'#ffffff', line:'#e4e7ec', acc:'#7c3aed', ink:'#101828' } },
+  { id:'bento',         name:'Bento',         note:'Cards of every size, lime accents', dark:true, side:false, c:{ bg:'#101217', bar:'#101217', card:'#171a22', line:'#232735', acc:'#c6f36b', ink:'#eceff4' } },
+];
+const lookOf = id => LOOKS.find(l => l.id === id) || LOOKS[0];
+function isClassic() { return (document.documentElement.dataset.look || 'classic-light').startsWith('classic'); }
+function applyLook(id) {
+  const l = lookOf(id), d = document.documentElement;
+  d.dataset.look = l.id; d.dataset.theme = l.dark ? 'dark' : 'light';
+  try { localStorage.setItem('ncm_look', l.id); } catch (_) {}
+  document.querySelector('meta[name=theme-color]').content = l.c.bar;
+  if ($('ovAlt')) { $('ovAlt').classList.toggle('hidden', isClassic()); $('ovClassic').classList.toggle('hidden', !isClassic()); }
+  if (S.summary && S.page === 'dashboard') { if (isClassic()) { $('ovTitle').textContent = 'Overview'; classicSub(S.summary); renderActivity(S.summary.activity); } else renderOvAlt(); }
+  if (S.page === 'profile') renderLookPicker();
 }
-function toggleTheme() { applyTheme(document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark'); }
-applyTheme(localStorage.getItem('ncm_theme') || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'));
+function toggleTheme() { setLook(isClassic() && document.documentElement.dataset.look === 'classic-light' ? 'classic-dark' : 'classic-light'); }
+function lookPreview(l) {
+  const c = l.c, card = (x, y, w, h, col) => `<i class="cd" style="left:${x}%;top:${y}%;width:${w}%;height:${h}%;background:${col || c.card};border:1px solid ${c.line}"></i>`;
+  const nav = l.side ? `<i class="nv" style="left:0;top:0;bottom:0;width:18%;background:${c.bar};border-right:1px solid ${c.line}"></i><i class="cd" style="left:4%;top:12%;width:10%;height:5%;background:${c.acc}"></i>`
+    : `<i class="nv" style="left:0;right:0;top:0;height:14%;background:${c.bar};border-bottom:1px solid ${c.line}"></i><i class="cd" style="left:5%;top:4%;width:12%;height:6%;background:${c.acc}"></i>`;
+  const x0 = l.side ? 22 : 5, y0 = l.side ? 8 : 22, w = 100 - x0 - 5;
+  let body = '';
+  if (l.id === 'topology') body = card(x0, y0, w * .66, 84, c.card) + card(x0 + w * .69, y0, w * .31, 84)
+    + `<svg style="position:absolute;left:${x0 + 3}%;top:${y0 + 10}%;width:${w * .6}%;height:64%" viewBox="0 0 100 60"><path d="M50 8 L20 35 M50 8 L80 35 M20 35 L10 55 M20 35 L32 55 M80 35 L80 55" stroke="${c.acc}" stroke-width="2.5" fill="none"/><g fill="${c.card}" stroke="${c.ink}" stroke-width="1.5"><circle cx="50" cy="8" r="5"/><circle cx="20" cy="35" r="5"/><circle cx="80" cy="35" r="5"/><circle cx="10" cy="55" r="4"/><circle cx="32" cy="55" r="4"/><circle cx="80" cy="55" r="4"/></g></svg>`;
+  else if (l.id === 'bento') body = card(x0, y0, w * .42, 38) + card(x0 + w * .44, y0, w * .27, 38, c.acc) + card(x0 + w * .73, y0, w * .27, 38, '#2a1f4d') + card(x0, y0 + 41, w * .42, 33) + card(x0 + w * .44, y0 + 41, w * .56, 33);
+  else if (l.id === 'paper') body = `<i class="cd" style="left:${x0}%;top:${y0}%;width:50%;height:9%;background:${c.ink};opacity:.85;border:0"></i><i class="cd" style="left:${x0}%;top:${y0 + 13}%;width:70%;height:4%;background:${c.line};border:0"></i>` + card(x0, y0 + 24, w * .58, 50) + card(x0 + w * .61, y0 + 24, w * .39, 50);
+  else if (l.id === 'noc') body = [0, 1, 2, 3, 4].map(k => card(x0 + k * w / 5, y0, w / 5 - 1.5, 18)).join('') + card(x0, y0 + 22, w * .64, 36) + card(x0 + w * .66, y0 + 22, w * .34, 36)
+    + `<div style="position:absolute;left:${x0 + 2}%;top:${y0 + 62}%;display:grid;grid-template-columns:repeat(14,1fr);gap:2px;width:${w * .6}%">${Array.from({ length: 28 }, (_, k) => `<i style="aspect-ratio:1;border-radius:1px;background:${k === 9 ? '#ff6b6b' : k === 17 ? '#f5a524' : '#1d7a52'}"></i>`).join('')}</div>`;
+  else body = [0, 1, 2, 3].map(k => card(x0 + k * w / 4, y0, w / 4 - 1.5, 18)).join('') + card(x0, y0 + 22, w * .6, 52) + card(x0 + w * .62, y0 + 22, w * .38, 52);
+  return `<div class="look-pv" style="background:${c.bg}">${nav}${body}</div>`;
+}
+function renderLookPicker() {
+  const a = S.appearance; if (!$('lookGrid')) return;
+  const cur = document.documentElement.dataset.look;
+  $('lookGrid').innerHTML = LOOKS.map(l => `<button class="look-card ${l.id === cur ? 'on' : ''}" onclick="setLook('${l.id}')" aria-pressed="${l.id === cur}">
+      ${lookPreview(l)}<div class="nm"><b>${esc(l.name)}${a && a.default === l.id ? ' <span class="pill plain" style="font-size:.7rem;vertical-align:2px">Default</span>' : ''}</b><span>${esc(l.note)}</span></div></button>`).join('');
+  $('lookDefault').innerHTML = a?.can_set_default ? `<label class="f" style="width:250px;margin:0">Default for new users<select class="input" onchange="setDefaultLook(this.value)">${LOOKS.map(l => `<option value="${l.id}" ${a.default === l.id ? 'selected' : ''}>${esc(l.name)}</option>`).join('')}</select></label>`
+    : a && a.chosen ? `<button class="btn btn-sm" onclick="setLook(null)">Use the default (${esc(lookOf(a.default).name)})</button>` : '';
+}
+async function setLook(id) {
+  try { S.appearance = await apiJSON('/api/ui/appearance', { method:'PUT', body: JSON.stringify({ look: id }) }); applyLook(S.appearance.look); renderLookPicker(); }
+  catch (e) { if (id) applyLook(id); toast(e.message, 'err'); }
+}
+async function setDefaultLook(id) {
+  try { S.appearance = await apiJSON('/api/ui/appearance/default', { method:'PUT', body: JSON.stringify({ look: id }) }); toast(`${lookOf(id).name} is now the default for users who have not picked a look`); renderLookPicker(); }
+  catch (e) { toast(e.message, 'err'); }
+}
+
+// ── overview layouts ──
+const hhmm = v => { if (!v) return '—'; const d = new Date(v.endsWith('Z') || v.includes('+') ? v : v + 'Z'); return isNaN(d) ? '—' : d.toLocaleTimeString([], { hour:'2-digit', minute:'2-digit', hour12:false }); };
+const isToday = v => { if (!v) return false; const d = new Date(v.endsWith('Z') || v.includes('+') ? v : v + 'Z'); return d.toDateString() === new Date().toDateString(); };
+function svgSpark(vals, color, w = 86, h = 26) {
+  if (!vals.length) return '';
+  const mx = Math.max(...vals), mn = Math.min(...vals), n = vals.length;
+  const pts = vals.map((v, i) => `${(i * w / Math.max(1, n - 1)).toFixed(1)},${(h - 3 - (h - 6) * (v - mn) / Math.max(1, mx - mn)).toFixed(1)}`).join(' ');
+  return `<svg width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" aria-hidden="true"><polyline points="${pts}" fill="none" stroke="${color}" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/></svg>`;
+}
+function ovFacts(d) {
+  const ports = d.ports || [], byId = Object.fromEntries(ports.map(p => [p.id, p]));
+  const hmap = Object.fromEntries((S.health?.devices || []).map(x => [x.device_id, x.check]));
+  const hc = S.health?.counts;
+  const today = ports.filter(p => isToday(p.last_backup_at) && p.state !== 'failed').length;
+  const failed = ports.filter(p => p.state === 'failed');
+  const warn = hc ? (hc.warning || 0) + (hc.critical || 0) : ports.filter(p => p.state === 'stale').length;
+  const vendors = {}; ports.forEach(p => vendors[p.vendor] = (vendors[p.vendor] || 0) + 1);
+  const changes = (d.recent_changes || []).map(c => ({ ...c, port: byId[c.device_id] || { vendor:'', hostname:c.hostname } }));
+  const level = p => { const h = hmap[p.id]?.status; if (p.state === 'failed' || h === 'critical' || h === 'failed') return 'c'; if (p.state === 'stale' || h === 'warning') return 'w'; if (p.state === 'never' || p.state === 'disabled') return 'n'; return ''; };
+  return { ports, byId, hmap, hc, today, failed, warn, vendors, changes, level };
+}
+function renderOvAlt() {
+  const d = S.summary; if (!d || isClassic()) return;
+  const look = document.documentElement.dataset.look;
+  $('ovTitle').textContent = look === 'noc' ? 'Network overview' : look === 'topology' ? 'Network map' : look === 'bento' ? 'Home' : 'Overview';
+  const f = ovFacts(d);
+  ({ noc: ovNoc, paper: ovPaper, topology: ovTopology, bento: ovBento })[look]?.(d, f);
+}
+function riskTag(c) { return c.risk ? riskBadge(c.risk, `openAIReview(${c.review_id})`) : `<span class="muted" style="font-size:.8rem">+${c.added} −${c.removed}</span>`; }
+function eventsFeed(d, f) {
+  const ev = [];
+  f.failed.forEach(p => ev.push({ t:p.last_backup_at, c:'var(--fault)', a:`${p.hostname} backup failed`, b:p.last_error || 'see Backups' }));
+  f.changes.forEach(c => ev.push({ t:c.created_at, c:c.risk === 'critical' || c.risk === 'high' ? 'var(--fault)' : 'var(--act)', a:`Change on ${c.hostname}`, b:`+${c.added} −${c.removed}${c.risk ? ', AI risk ' + c.risk : ''}` }));
+  (S.health?.devices || []).filter(x => x.check && ['critical', 'warning'].includes(x.check.status)).forEach(x => ev.push({ t:x.check.created_at, c:x.check.status === 'critical' ? 'var(--fault)' : 'var(--act)', a:`${x.hostname}: health ${x.check.status}`, b:(x.check.issues || [])[0]?.message || (x.check.issues || [])[0] || '' }));
+  if (S.cloud?.last_sync_at) ev.push({ t:S.cloud.last_sync_at, c:'var(--link)', a:'Google Drive sync', b:`${S.cloud.root_folder || ''}` });
+  if (S.onedrive?.last_sync_at) ev.push({ t:S.onedrive.last_sync_at, c:'var(--link)', a:'OneDrive sync', b:`${S.onedrive.root_folder || ''}` });
+  const okRecent = f.ports.filter(p => p.state === 'ok' && p.last_backup_at).sort((a, b) => b.last_backup_at.localeCompare(a.last_backup_at)).slice(0, 2);
+  okRecent.forEach(p => ev.push({ t:p.last_backup_at, c:'var(--link)', a:`${p.hostname} backed up`, b:p.changed ? 'configuration changed' : 'no change' }));
+  return ev.filter(e => e.t).sort((a, b) => b.t.localeCompare(a.t)).slice(0, 7);
+}
+function activityBars(rows, w = 860, h = 230) {
+  const n = rows.length || 1, gap = Math.min(10, w / n * .25), bw = (w - gap * (n - 1)) / n;
+  const mx = Math.max(4, ...rows.map(r => r.success + r.failed));
+  let s = `<svg viewBox="0 0 ${w} ${h + 22}" width="100%" role="img" aria-label="Backups per day">`;
+  for (let g = 0; g <= 4; g++) { const y = h - h * g / 4; s += `<line x1="0" x2="${w}" y1="${y}" y2="${y}" stroke="var(--line)"/>`; }
+  rows.forEach((r, i) => {
+    const x = i * (bw + gap); let y = h;
+    [[Math.max(0, r.success - r.changes), 'var(--link)'], [Math.min(r.changes, r.success), 'var(--signal)'], [r.failed, 'var(--fault)']].forEach(([v, c]) => {
+      const hh = h * v / mx; y -= hh; if (hh > 0) s += `<rect x="${x.toFixed(1)}" y="${y.toFixed(1)}" width="${bw.toFixed(1)}" height="${hh.toFixed(1)}" rx="2" fill="${c}"><title>${esc(r.date)}: ${r.success} ok, ${r.changes} changed, ${r.failed} failed</title></rect>`; });
+    if (n <= 31 && (n <= 14 || i % 2 === 0)) s += `<text x="${(x + bw / 2).toFixed(1)}" y="${h + 16}" text-anchor="middle" font-size="11" fill="var(--muted)">${esc((r.date || '').slice(8))}</text>`;
+  });
+  return s + '</svg>';
+}
+function changeRows(f, n = 5) {
+  return f.changes.slice(0, n).map(c => `<div class="lx-chg"><span class="t">${hhmm(c.created_at)}</span>${vendorBadge(c.port)}<div style="min-width:0"><button onclick="openDiffPair(${c.device_id},${c.previous_id},${c.backup_id})" style="text-align:left"><b>${esc(c.hostname)}</b></button><small>${esc(ago(c.created_at))}, +${c.added} −${c.removed}</small></div><span class="x">${riskTag(c)}</span></div>`).join('')
+    || '<div class="lx-empty">No configuration changes in this period.</div>';
+}
+
+function ovNoc(d, f) {
+  const act = d.activity || [], k = (l, v, dd, sp, cls = '') => `<div class="lx-k ${cls}"><div class="l">${l}</div><div class="v">${v}</div><div class="d">${dd}</div><div class="sp">${sp}</div></div>`;
+  const rate = act.map(a => a.success + a.failed ? a.success * 100 / (a.success + a.failed) : 100);
+  const sites = {}; f.ports.forEach(p => (sites[p.site || 'No site'] ||= []).push(p));
+  const ev = eventsFeed(d, f);
+  $('ovSub').textContent = `${new Date().toLocaleDateString([], { weekday:'long', day:'numeric', month:'long' })} · ${d.sites.length} site${d.sites.length === 1 ? '' : 's'}`;
+  $('ovAlt').innerHTML = `<div class="lx-kpis">
+      ${k('Devices', d.devices, `${d.devices_enabled} enabled, ${Object.keys(f.vendors).length} vendors`, '')}
+      ${k('Backed up today', f.today, d.devices_enabled ? `${Math.round(f.today * 100 / d.devices_enabled)}% of enabled devices` : '', svgSpark(rate, 'var(--link)'))}
+      ${k('Config changes', d.window_changes, `${d.changes_today || 0} today`, svgSpark(act.map(a => a.changes), 'var(--signal)'))}
+      ${k(f.hc ? 'Health warnings' : 'Stale backups', f.warn, f.hc ? `${f.hc.critical || 0} critical` : 'older than 2 days', '')}
+      ${k('Failed', d.failed_open, d.failed_open ? f.failed.slice(0, 2).map(p => esc(p.hostname)).join(', ') : 'all backups working', svgSpark(act.map(a => a.failed), 'var(--fault)'), d.failed_open ? 'bad' : '')}</div>
+    <div class="lx-row" style="grid-template-columns:2fr 1fr">
+      <div class="lx-p"><h3>Backups per day<span class="r">last ${act.length} days</span></h3><div class="lx-leg"><span><i style="background:var(--link)"></i>Unchanged</span><span><i style="background:var(--signal)"></i>Changed</span><span><i style="background:var(--fault)"></i>Failed</span></div>${activityBars(act)}</div>
+      <div class="lx-p"><h3>Latest events</h3>${ev.map(e => `<div class="lx-ev"><time>${hhmm(e.t)}</time><div><span class="lx-dot" style="background:${e.c}"></span><b>${esc(e.a)}</b><small>${esc(e.b)}</small></div></div>`).join('') || '<div class="lx-empty">Nothing yet.</div>'}</div></div>
+    <div class="lx-row" style="grid-template-columns:1.25fr 1fr">
+      <div class="lx-p"><h3>Devices by site<span class="r"><span class="lx-dot" style="background:var(--link)"></span>OK <span class="lx-dot" style="background:var(--act);margin-left:10px"></span>Warning <span class="lx-dot" style="background:var(--fault);margin-left:10px"></span>Failed / critical</span></h3>
+        <div class="lx-sites">${Object.entries(sites).sort().map(([s, list]) => `<div class="lx-site"><b>${esc(s)}</b><small>${list.length}</small><div class="lx-cells">${list.map(p => `<i class="${f.level(p)}" title="${esc(p.hostname)}: ${esc(STATE_PILL[p.state]?.[0] || p.state)}${f.hmap[p.id] ? ', health ' + esc(f.hmap[p.id].status) : ''}" onclick="openDeviceChanges(${p.id})"></i>`).join('')}</div></div>`).join('') || '<div class="lx-empty">No devices yet.</div>'}</div></div>
+      <div class="lx-p"><h3>Recent changes<span class="r">AI risk</span></h3>${changeRows(f)}</div></div>`;
+}
+
+function ovPaper(d, f) {
+  const h = new Date().getHours(), name = (S.user.display_name || S.user.username || '').split(' ')[0];
+  const greet = h < 12 ? 'Good morning' : h < 17 ? 'Good afternoon' : 'Good evening';
+  $('ovTitle').innerHTML = `${greet}, <em>${esc(name)}</em>.`;
+  const failSites = [...new Set(f.failed.map(p => p.site).filter(Boolean))];
+  const worst = f.changes.find(c => c.risk === 'critical' || c.risk === 'high');
+  $('ovSub').innerHTML = '';
+  const act = d.activity || [];
+  const st = [[d.devices, `devices across ${d.sites.length} site${d.sites.length === 1 ? '' : 's'}`, act.map((a, i) => i)], [f.today, 'backed up today', act.map(a => a.success)],
+    [d.window_changes, `configs changed in ${act.length} days`, act.map(a => a.changes)], [f.warn, f.hc ? 'health warnings' : 'stale backups', []], [d.failed_open, 'backups failing', act.map(a => a.failed)]];
+  const col = { critical:'var(--fault)', high:'var(--fault)', medium:'var(--act)', low:'var(--link)' };
+  const vs = Object.entries(f.vendors).sort((a, b) => b[1] - a[1]).slice(0, 8), vmax = Math.max(1, ...vs.map(v => v[1]));
+  const cloud = (t, c, n) => `<div class="px-cl"><b>${t}</b><small>${c?.connected ? `${esc(c.root_folder || '')}${c.layout ? ' / by ' + (c.layout === 'date' ? 'date' : 'device') : ''}` : 'not connected'}</small><div class="n">${c?.connected ? (n ?? 0).toLocaleString() : '—'}</div><small>${c?.connected ? (c.last_sync_at ? 'last upload ' + esc(ago(c.last_sync_at)) : 'no uploads yet') : can('cloud.manage') ? '<a class="lnk" onclick="showPage(\'cloud\')">Connect</a>' : ''}</small></div>`;
+  $('ovAlt').innerHTML = `<p class="px-lead"><b>${f.today} of ${d.devices_enabled} devices</b> were backed up today and <b>${d.window_changes} configuration${d.window_changes === 1 ? '' : 's'} changed</b> in the last ${act.length} days.
+      ${worst ? ` One change needs a look: <b>${esc(worst.hostname)}</b>, rated ${esc(worst.risk)} by the AI review.` : ''}
+      ${d.failed_open ? ` <span class="bad">${d.failed_open} backup${d.failed_open === 1 ? ' is' : 's are'} failing</span>${failSites.length === 1 ? `, all at ${esc(failSites[0])}` : ''}.` : ' Every backup is working.'}</p>
+    <div class="px-stats">${st.map(([n, l, sp], i) => `<div class="px-st"><div class="n">${n}</div><div class="l">${l}</div>${sp.length > 1 ? svgSpark(sp, i === 4 ? 'var(--fault)' : 'var(--signal)', 120, 26) : ''}</div>`).join('')}</div>
+    <div class="lx-row" style="grid-template-columns:1.35fr 1fr">
+      <div class="panel" style="margin:0"><div class="panel-head"><h3>What changed</h3>${can('backups.diff') ? `<button class="lnk" onclick="showPage('diff')">All changes →</button>` : ''}</div><div class="panel-body">
+        ${f.changes.length ? `<div class="px-tl">${f.changes.map(c => `<div class="px-ti" style="--c:${col[c.risk] || 'var(--line-2)'}"><div class="h">${vendorBadge(c.port)}<button onclick="openDiffPair(${c.device_id},${c.previous_id},${c.backup_id})"><b>${esc(c.hostname)}</b></button>${c.risk ? riskTag(c) : ''}<time>${esc(ago(c.created_at))}</time></div>
+          <div class="snip">${c.lines.slice(0, 4).map(l => `<div class="${l[0] === '+' ? 'a' : 'd'}">${esc(l)}</div>`).join('')}${c.added + c.removed > 4 ? `<div class="more">${c.added + c.removed - Math.min(4, c.lines.length)} more lines</div>` : ''}</div></div>`).join('')}</div>` : '<div class="lx-empty">No configuration changes in this period.</div>'}</div></div>
+      <div class="panel" style="margin:0"><div class="panel-head"><h3>Devices by vendor</h3></div><div class="panel-body">
+        ${vs.map(([v, n]) => `<div class="px-vrow">${vendorBadge({ vendor:v })}<span>${esc(VENDOR_NAMES[v] || v)}</span><div class="px-bar"><i style="width:${(n / vmax * 100).toFixed(0)}%;background:${vendorSpec(v)?.color || 'var(--signal)'}"></i></div><span style="text-align:right;color:var(--muted)">${n}</span></div>`).join('') || '<div class="lx-empty">No devices yet.</div>'}
+        ${can('cloud.view') ? `<div class="px-cloud">${cloud('Google Drive', S.cloud, d.in_drive)}${cloud('OneDrive', S.onedrive, d.in_onedrive)}</div>` : ''}</div></div></div>`;
+}
+
+S.topoSel = null;
+async function ovTopology(d, f) {
+  $('ovSub').textContent = 'Devices and the links between them, from LLDP/CDP and the latest backups';
+  let m = null;
+  if (can('vlan.view')) { try { m = S.topo = await apiJSON('/api/vlans/map/1'); } catch (_) {} }
+  const links = (m?.links || []);
+  const net = Object.fromEntries((m?.nodes || []).map(n => [n.id, n.net || {}]));
+  if (!S.topoSel || !f.byId[S.topoSel]) S.topoSel = (f.failed[0] || f.ports[0] || {}).id;
+  const side = topoSide(f, net, links);
+  if (!links.length) {
+    const sites = {}; f.ports.forEach(p => (sites[p.site || 'No site'] ||= []).push(p));
+    $('ovAlt').innerHTML = `<div class="tx-grid"><div class="tx-map tx-nolinks" style="min-height:0"><h3 style="font-size:1.05rem">No links discovered yet</h3>
+        <p class="muted" style="max-width:60ch;margin-top:4px">NCM draws the map from LLDP (or CDP) neighbours. Discover links once and the map appears here; until then the devices are listed by site.</p>
+        ${can('vlan.discover') ? `<button class="btn btn-primary" style="margin-top:14px" onclick="topoDiscover(this)">${ico('refresh')}Discover links</button>` : ''}
+        ${Object.entries(sites).sort().map(([s, list]) => `<div class="h4" style="margin-top:22px;font-size:.72rem;font-weight:700;color:var(--muted);letter-spacing:.08em;text-transform:uppercase">${esc(s)}</div><div class="grid" style="margin-top:8px">${list.map(p => `<button class="tx-card ${p.id === S.topoSel ? 'on' : ''}" onclick="S.topoSel=${p.id};renderOvAlt()">${vendorBadge(p)}<div style="min-width:0"><b style="font-size:.88rem">${esc(p.hostname)}</b><div class="muted" style="font-size:.76rem">${esc(STATE_PILL[p.state]?.[0] || '')}</div></div></button>`).join('')}</div>`).join('')}
+      </div>${side}</div>`;
+    return;
+  }
+  // layout: one column per site, routers (MPLS PE/P) on top, then the rest in rows of two
+  const inMap = new Set(links.flatMap(l => [l.a, l.b]));
+  const devs = f.ports.filter(p => inMap.has(p.id));
+  const sites = {}; devs.forEach(p => (sites[p.site || 'No site'] ||= []).push(p));
+  const names = Object.keys(sites).sort(), colW = 300, nodeW = 132, gapY = 86;
+  const pos = {}; let H = 0;
+  names.forEach((s, ci) => {
+    const list = sites[s].sort((a, b) => (net[b.id]?.mpls ? 1 : 0) - (net[a.id]?.mpls ? 1 : 0) || a.hostname.localeCompare(b.hostname));
+    const x0 = ci * colW + 20;
+    list.forEach((p, k) => { const r = Math.floor(k / 2), c = k % 2; pos[p.id] = [x0 + 12 + c * (nodeW + 14) + nodeW / 2, 70 + r * gapY]; H = Math.max(H, 70 + r * gapY + 60); });
+  });
+  const W = Math.max(640, names.length * colW + 20); H = Math.max(H + 40, 360);
+  const col = { l3:['#7c3aed', '2 7'], l2:['var(--link)', ''], unknown:['var(--line-2)', ''] };
+  let s = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Network map">`;
+  names.forEach((n, ci) => { const rows = Math.ceil(sites[n].length / 2); s += `<rect x="${ci * colW + 20}" y="24" width="${colW - 16}" height="${rows * gapY + 40}" rx="16" fill="var(--raised)" stroke="var(--line)"/><text x="${ci * colW + 36}" y="46" font-size="11" font-weight="700" fill="var(--muted)" letter-spacing="1.4">${esc(n.toUpperCase())}</text>`; });
+  links.forEach(l => { const a = pos[l.a], b = pos[l.b]; if (!a || !b) return; const [c, da] = col[l.kind] || col.unknown;
+    s += `<line x1="${a[0]}" y1="${a[1]}" x2="${b[0]}" y2="${b[1]}" stroke="${c}" stroke-width="3" stroke-linecap="round" ${da ? `stroke-dasharray="${da}"` : ''}><title>${esc(l.a_name)} ${esc(l.a_port)} to ${esc(l.b_name)} ${esc(l.b_port)}${l.kind === 'l3' ? ' (routed / MPLS)' : ''}</title></line>`; });
+  devs.forEach(p => { const [x, y] = pos[p.id], sel = p.id === S.topoSel, lv = f.level(p), v = vendorSpec(p.vendor), nt = net[p.id] || {};
+    const stroke = sel ? 'var(--signal)' : lv === 'c' ? 'var(--fault)' : lv === 'w' ? 'var(--act)' : 'var(--line-2)';
+    s += `<g class="node" onclick="S.topoSel=${p.id};renderOvAlt()"><title>${esc(p.hostname)}</title>
+      <rect x="${x - nodeW / 2}" y="${y - 20}" width="${nodeW}" height="40" rx="10" fill="var(--surface)" stroke="${stroke}" stroke-width="${sel || lv ? 2.2 : 1.2}"/>
+      <rect x="${x - nodeW / 2 + 7}" y="${y - 12}" width="24" height="24" rx="6" fill="${esc(v?.color || '#667085')}"/><text x="${x - nodeW / 2 + 19}" y="${y + 4}" text-anchor="middle" font-size="9" font-weight="800" fill="#fff">${esc(v?.short || '?')}</text>
+      <text x="${x - nodeW / 2 + 37}" y="${y + 4}" font-size="10.5" font-weight="700" fill="var(--text)">${esc(p.hostname.length > 13 ? p.hostname.slice(0, 12) + '…' : p.hostname)}</text>
+      ${nt.mpls ? `<rect x="${x + nodeW / 2 - 26}" y="${y - 30}" width="26" height="16" rx="5" fill="#7c3aed"/><text x="${x + nodeW / 2 - 13}" y="${y - 19}" text-anchor="middle" font-size="9" font-weight="800" fill="#fff">${nt.mpls.toUpperCase()}</text>` : ''}</g>`; });
+  s += '</svg>';
+  $('ovAlt').innerHTML = `<div class="tx-grid"><div class="tx-map">${s}<div class="tx-leg"><span><i style="background:var(--link)"></i>L2</span><span><i style="background:#7c3aed"></i>Routed / MPLS</span><span><i style="background:var(--act)"></i>Warning</span><span><i style="background:var(--fault)"></i>Failed</span>${can('vlan.discover') ? `<button class="lnk" onclick="topoDiscover(this)">Rediscover</button>` : ''}</div></div>${side}</div>`;
+}
+function topoSide(f, net, links) {
+  const p = f.byId[S.topoSel];
+  if (!p) return '<div class="tx-side"><div class="lx-empty">Pick a device.</div></div>';
+  const h = f.hmap[p.id], nt = net[p.id] || {}, [t, c] = STATE_PILL[p.state] || ['—', 'plain'];
+  const nb = links.filter(l => l.a === p.id || l.b === p.id).map(l => l.a === p.id ? `${l.b_name} (${l.a_port})` : `${l.a_name} (${l.b_port})`);
+  const ch = f.changes.find(x => x.device_id === p.id);
+  const stp = { pvst:'PVST+', 'rapid-pvst':'Rapid-PVST', mstp:'MSTP', rstp:'RSTP', stp:'STP', none:'off' }[nt.stp] || nt.stp;
+  return `<div class="tx-side"><div class="dev" style="gap:12px">${vendorBadge(p)}<div style="min-width:0"><b style="font-size:1.08rem">${esc(p.hostname)}</b><div class="sub">${esc(VENDOR_NAMES[p.vendor] || p.vendor)} ${esc(p.model || '')}</div></div><span class="pill ${c}" style="margin-left:auto">${t}</span></div>
+    ${h ? `<div class="tx-g"><div><small>CPU</small><b>${h.cpu ?? '—'}${h.cpu != null ? '%' : ''}</b></div><div><small>Memory</small><b>${h.memory ?? '—'}${h.memory != null ? '%' : ''}</b></div><div><small>Health</small><b style="text-transform:capitalize">${esc(h.status)}</b></div></div>` : ''}
+    <div class="h4">Details</div><div class="tx-kv"><span>Site</span><b>${esc(p.site || '—')}</b><span>Last backup</span><b>${esc(p.last_backup_at ? ago(p.last_backup_at) : 'never')}${p.changed ? ', changed' : ''}</b>
+      ${p.last_error ? `<span>Error</span><b style="color:var(--fault)">${esc(p.last_error)}</b>` : ''}${stp ? `<span>Spanning tree</span><b>${esc(stp)}</b>` : ''}${nt.mpls ? `<span>MPLS</span><b>${esc(nt.mpls.toUpperCase())}${nt.l2vpn?.length ? ', ' + esc(nt.l2vpn.join(', ').toUpperCase()) : ''}</b>` : ''}
+      <span>Neighbours</span><b>${nb.length ? esc(nb.slice(0, 4).join(', ')) + (nb.length > 4 ? `, ${nb.length - 4} more` : '') : '—'}</b></div>
+    ${ch ? `<div class="h4">Last change · ${esc(ago(ch.created_at))}</div><div class="snip">${ch.lines.slice(0, 5).map(l => `<div class="${l[0] === '+' ? 'a' : 'd'}">${esc(l)}</div>`).join('')}</div>` : ''}
+    <div style="display:flex;gap:8px;margin-top:auto;flex-wrap:wrap">${can('backups.diff') ? `<button class="btn btn-sm" onclick="openDeviceChanges(${p.id})">Changes</button>` : ''}${can('health.run') ? `<button class="btn btn-sm" onclick="runHealth(${p.id}, this)">Health check</button>` : ''}${can('backups.run') && p.enabled ? `<button class="btn btn-sm btn-primary" style="margin-left:auto" onclick="backupDevice(${p.id}, this)">Back up now</button>` : ''}</div></div>`;
+}
+async function topoDiscover(btn) {
+  await busy(btn, async () => { try { const r = await apiJSON('/api/vlans/discover', { method:'POST' }); toast(`${r.count} links found`); renderOvAlt(); } catch (e) { toast(e.message, 'err'); } });
+}
+
+async function ovBento(d, f) {
+  $('ovSub').textContent = `${new Date().toLocaleDateString([], { weekday:'short', day:'numeric', month:'short' })} · ${d.devices} devices`;
+  const healthy = f.ports.filter(p => p.enabled && !f.level(p)).length, en = Math.max(1, d.devices_enabled), pct = healthy / en;
+  const R = 56, C = 2 * Math.PI * R;
+  const ring = `<svg class="ring" width="140" height="140" viewBox="0 0 140 140"><circle cx="70" cy="70" r="${R}" fill="none" stroke="var(--raised)" stroke-width="15"/><circle cx="70" cy="70" r="${R}" fill="none" stroke="var(--signal)" stroke-width="15" stroke-linecap="round" stroke-dasharray="${(C * pct).toFixed(1)} ${C.toFixed(1)}" transform="rotate(-90 70 70)"/><text x="70" y="78" text-anchor="middle" font-size="24" font-weight="700" fill="var(--text)">${Math.round(pct * 100)}%</text></svg>`;
+  const vs = Object.entries(f.vendors).sort((a, b) => b[1] - a[1]);
+  const aiOn = can('ai.run') && S.ai?.configured;
+  const asks = ['Which VLANs were added this week?', 'Which devices changed today?', 'Any interface went down last night?'];
+  const cloudN = (S.cloud?.connected ? d.in_drive : 0) + (S.onedrive?.connected ? (d.in_onedrive || 0) : 0);
+  $('ovAlt').innerHTML = `<div class="bx">
+    <div class="bc" style="grid-column:span 5;grid-row:span 2"><h3>Network health</h3><div class="big" style="margin-top:20px">${healthy}<span style="font-size:1.5rem;color:var(--muted)"> / ${d.devices_enabled}</span></div><div class="muted" style="margin-top:8px">devices backed up and healthy</div>
+      <div style="display:flex;gap:18px;margin-top:20px;font-size:.88rem;flex-wrap:wrap"><span><b style="color:var(--fault)">${d.failed_open}</b> <span class="muted">failing</span></span><span><b style="color:var(--act)">${f.warn}</b> <span class="muted">${f.hc ? 'warnings' : 'stale'}</span></span><span><b style="color:var(--signal)">${f.today}</b> <span class="muted">backed up today</span></span></div>${ring}</div>
+    <div class="bc lime" style="grid-column:span 3"><h3>Changed today</h3><div class="mid" style="margin-top:8px">${d.changes_today || 0} config${(d.changes_today || 0) === 1 ? '' : 's'}</div><div class="muted">${d.window_changes} in ${d.activity.length} days</div></div>
+    <div class="bc violet" style="grid-column:span 4"><h3>Off-site copies</h3><div class="mid" style="margin-top:8px;color:#e9e2ff">${cloudN.toLocaleString()}</div><div class="muted">${[S.cloud?.connected ? 'Google Drive' : '', S.onedrive?.connected ? 'OneDrive' : ''].filter(Boolean).join(' + ') || 'no cloud connected'}</div></div>
+    <div class="bc ${d.failed_open ? 'coral' : ''}" style="grid-column:span 7"><h3>Failing backups<b>${d.failed_open}</b></h3><div class="muted" style="margin-top:8px;line-height:1.7">${f.failed.slice(0, 3).map(p => `${esc(p.hostname)} · ${esc((p.last_error || 'failed').slice(0, 60))}`).join('<br>') || 'All backups are working.'}</div></div>
+    <div class="bc" style="grid-column:span 5;grid-row:span 2"><h3>Config changes · 12 weeks<b id="bxHmTotal"></b></h3><div class="bx-hm" id="bxHm"></div></div>
+    <div class="bc" style="grid-column:span 4;grid-row:span 2"><h3>AI change review</h3><div class="bx-list">${f.changes.slice(0, 5).map(c => `<div>${vendorBadge(c.port)}<span><button onclick="openDiffPair(${c.device_id},${c.previous_id},${c.backup_id})">${esc(c.hostname)}</button></span><span class="x">${riskTag(c)}</span></div>`).join('') || '<div class="lx-empty" style="background:none">No changes in this period.</div>'}</div></div>
+    <div class="bc" style="grid-column:span 3;grid-row:span 2"><h3>Ask NCM</h3>${aiOn ? `<div class="bx-ask">${asks.map(q => `<button onclick="bentoAsk('${jsq(q)}')">${esc(q)}</button>`).join('')}<button onclick="toggleChat(true)" style="color:var(--signal)">Ask your own question →</button></div>`
+      : `<p class="muted" style="margin-top:12px;font-size:.88rem">Ask questions about your network in plain words. ${can('ai.manage') ? `<a class="lnk" onclick="showPage('ai')">Set up AI</a>` : 'An admin can set up AI.'}</p>`}</div>
+    <div class="bc" style="grid-column:span 12"><h3>Vendors<b>${vs.length} in use</b></h3><div class="bx-vt">${vs.map(([v, n]) => `<div>${vendorBadge({ vendor:v })}<span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(VENDOR_NAMES[v] || v)}</span><b>${n}</b></div>`).join('')}</div></div></div>`;
+  try {
+    S.heat = S.heat && S.heat.at > Date.now() - 300000 ? S.heat : { at: Date.now(), rows: (await apiJSON('/api/dashboard/summary?days=84')).activity };
+    const rows = S.heat.rows, mx = Math.max(1, ...rows.map(r => r.changes)), lv = ['var(--raised)', '#2f4a1b', '#4f7d22', '#7fb52c', 'var(--signal)'];
+    const pad = (new Date(rows[0]?.date || Date.now()).getDay() + 6) % 7;
+    $('bxHm').innerHTML = Array.from({ length: pad }, () => '<i style="visibility:hidden"></i>').join('') + rows.map(r => `<i title="${esc(r.date)}: ${r.changes} change${r.changes === 1 ? '' : 's'}" style="background:${lv[r.changes ? Math.min(4, 1 + Math.floor(3 * r.changes / mx)) : 0]}"></i>`).join('');
+    $('bxHmTotal').textContent = `${rows.reduce((a, r) => a + r.changes, 0)} changes`;
+  } catch (_) {}
+}
+function bentoAsk(q) { toggleChat(true); setTimeout(() => { const i = $('chatInput'); if (i) { i.value = q; i.focus(); } }, 60); }
+
 document.addEventListener('keydown', e => {
   if (e.key === '/' && !e.target.closest('input,textarea,select') && S.user) { e.preventDefault(); $('gSearch').focus(); }
 });
 document.addEventListener('keydown', e => { if (e.key === 'Escape') document.querySelectorAll('.modal').forEach(m => m.classList.add('hidden')); });
-window.addEventListener('resize', () => { if (S.summary && S.page === 'dashboard') renderActivity(S.summary.activity); });
+window.addEventListener('resize', () => { if (S.summary && S.page === 'dashboard' && isClassic()) renderActivity(S.summary.activity); });
 window.addEventListener('hashchange', () => { const n = location.hash.slice(1); if (S.user && n && n !== S.page) showPage(n); });
 
 

@@ -1,5 +1,20 @@
 # Changelog
 
+## 2.7.0 (December 2026)
+
+People use NCM on a NOC wall, on a laptop in the morning, and to find their way around a network. One layout did not fit all of them, so NCM now has six looks and each user picks their own.
+
+**Added**
+- **Six looks:** Classic Light, Classic Dark, **NOC Night** (sidebar, KPI cards, backups per day, latest events, devices by site), **Paper Ops** (a morning summary in sentences, change timeline with the changed lines, devices by vendor, cloud copies), **Topology** (network map from LLDP/CDP links, device details beside it with health, spanning tree, MPLS, neighbours and the last change; without links, devices are listed by site with a Discover links button) and **Bento** (health ring, changed today, failing backups, 12-week change heatmap, AI change review, Ask NCM).
+- A look changes navigation, colours, fonts, the Overview page and the styling of every page. Data, permissions and features are the same in all of them.
+- **My profile → Appearance**: each user picks a look with a preview. It is saved on the server and follows the user to every browser. "Use the default" goes back to the default.
+- **Super Admins set the default look** for users who have not chosen one (audited as `UI_DEFAULT_LOOK`).
+- The user menu's Dark mode button is now **Appearance…**.
+- API: `GET/PUT /api/ui/appearance`, `PUT /api/ui/appearance/default` (Super Admin).
+
+**Changed**
+- Roadmap: L2VPN across MPLS moves to 2.8, YAML vendor templates and VXLAN-EVPN to 2.9.
+
 ## 2.6.0 (December 2026)
 
 NCM is used on very different networks, so the VLAN features now find out what kind of network each device is part of, from its backup, and adapt. Nobody has to tell NCM.
