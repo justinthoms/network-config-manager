@@ -1,6 +1,6 @@
 # Network Config Manager (NCM)
 
-[![Version](https://img.shields.io/badge/version-2.6.0-1f4fd8)](CHANGELOG.md)
+[![Version](https://img.shields.io/badge/version-2.7.0-1f4fd8)](CHANGELOG.md)
 [![Python](https://img.shields.io/badge/python-3.10%2B-3776ab)](#quick-start)
 [![Vendors](https://img.shields.io/badge/vendors-20-555)](#supported-vendors)
 [![License: MIT](https://img.shields.io/badge/license-MIT-green)](#license)
@@ -23,7 +23,18 @@ Built for NOC and network operations teams who want a simple, private alternativ
 - ☁️ **Off-site copies** — automatic upload to Google Drive and OneDrive.
 - 🔐 **Secure by default** — role-based access, encrypted credentials, strong passwords, sign-in lockout, audit log, security headers and a built-in self-check.
 - ⬆️ **In-app upgrades** — NCM tells you when a new version ships and upgrades itself, with one-click rollback.
-- 🌙 Dark mode, 📥 CSV import/export, installable as a web app.
+- 🎨 **Six looks** to choose from: Classic Light, Classic Dark, NOC Night, Paper Ops, Topology and Bento. Each user picks their own in My profile; a Super Admin sets the default.
+- 📥 CSV import/export, installable as a web app.
+
+## Looks
+
+Every user can pick how NCM looks in **My profile → Appearance**. The look changes the navigation, colours, fonts and the Overview page; the data and features stay the same. A Super Admin sets the default for users who have not picked one.
+
+| NOC Night | Paper Ops |
+|---|---|
+| <img src="docs/screenshots/looks/noc.png" alt="NOC Night look: sidebar, KPI cards, backups per day, live events and a site health grid"> | <img src="docs/screenshots/looks/paper.png" alt="Paper Ops look: morning summary, change timeline and devices by vendor"> |
+| **Topology** | **Bento** |
+| <img src="docs/screenshots/looks/topology.png" alt="Topology look: network map from LLDP links with device details beside it"> | <img src="docs/screenshots/looks/bento.png" alt="Bento look: health ring, changed today, failing backups, change heatmap and vendor tiles"> |
 
 ## Supported vendors
 
