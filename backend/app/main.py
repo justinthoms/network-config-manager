@@ -23,6 +23,7 @@ from app.api.ai import router as ai_router
 from app.api.health import router as health_router
 from app.api.vlans import router as vlans_router
 from app.api.appearance import router as appearance_router
+from app.api.ports import router as ports_router
 from app.api.security import router as security_router
 from app.api.system import router as system_router
 from app.services.scheduler import start_scheduler, stop_scheduler
@@ -100,6 +101,7 @@ app.include_router(ai_router, prefix="/api/ai", tags=["AI review"])
 app.include_router(health_router, prefix="/api/health", tags=["Health"])
 app.include_router(vlans_router, prefix="/api/vlans", tags=["VLANs"])
 app.include_router(appearance_router, prefix="/api/ui/appearance", tags=["Appearance"])
+app.include_router(ports_router, prefix="/api/ports", tags=["Ports"])
 app.include_router(security_router, prefix="/api/security", tags=["Security"])
 app.include_router(system_router, prefix="/api/system", tags=["System"])
 

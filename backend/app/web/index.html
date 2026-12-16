@@ -218,6 +218,26 @@ html[data-look="noc"] #appShell .main,html[data-look="topology"] #appShell .main
 .look-pv .nv{position:absolute}.look-pv .cd{position:absolute;border-radius:5px}
 .look-card .nm{padding:10px 12px 12px}.look-card .nm b{display:block;font-size:.95rem}.look-card .nm span{font-size:.8rem;color:var(--muted)}
 
+/* port copy / move / swap */
+.pt-grid{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-top:14px}
+.pt-col{border:1px solid var(--line);border-radius:var(--r);padding:12px;background:var(--surface);min-width:0}
+.pt-col h4{font-size:.72rem;font-weight:700;color:var(--muted);letter-spacing:.08em;text-transform:uppercase;margin:0 0 6px}
+.pt-cfg{font-family:var(--mono);font-size:.76rem;background:var(--raised);border-radius:7px;padding:8px 10px;margin-top:8px;min-height:64px;max-height:280px;overflow:auto;white-space:pre-wrap;word-break:break-word}
+.pt-cfg .e{color:var(--muted);font-family:var(--sans)}
+.pt-cfg .a{color:var(--signal)}.pt-cfg .d{color:var(--fault);text-decoration:line-through;opacity:.8}
+.pt-nb{font-size:.78rem;color:var(--muted);margin-top:6px}
+.pt-opts{display:flex;gap:26px;flex-wrap:wrap;margin-top:14px;font-size:.88rem}
+.pt-opts .g b{display:block;font-size:.72rem;font-weight:700;color:var(--muted);letter-spacing:.08em;text-transform:uppercase;margin-bottom:6px}
+.pt-opts label{display:flex;gap:6px;align-items:center;margin:3px 0;cursor:pointer}
+.pt-chk{margin:14px 0 0;padding:0;list-style:none;font-size:.86rem}
+.pt-chk li{padding:6px 10px;border-radius:7px;margin-top:5px}
+.pt-chk .error{background:var(--fault-soft);color:var(--fault)}.pt-chk .warn{background:var(--act-soft)}.pt-chk .info{background:var(--raised);color:var(--text-2)}
+.pt-ba{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.pt-arrow{display:flex;align-items:center;justify-content:center;color:var(--muted);font-size:1.3rem}
+details.pt-d{margin-top:12px}details.pt-d summary{cursor:pointer;font-weight:600;font-size:.88rem}
+.pt-hist{margin-top:18px;border-top:1px solid var(--line);padding-top:12px;font-size:.85rem}
+.pt-hist div{display:flex;gap:10px;align-items:center;padding:5px 0}
+@media(max-width:760px){.pt-grid,.pt-ba{grid-template-columns:1fr}}
 /* ── buttons & inputs ── */
 .btn{display:inline-flex;align-items:center;gap:7px;height:36px;padding:0 14px;border-radius:var(--r-sm);
   border:1px solid var(--line-2);background:var(--surface);font-weight:550;font-size:.92rem;white-space:nowrap;
@@ -800,7 +820,9 @@ pre.code .mask{background:var(--fault-soft);color:var(--fault);border-radius:4px
   <symbol id="i-menu" viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></symbol>
   <symbol id="i-ext" viewBox="0 0 24 24"><path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/></symbol>
   <symbol id="i-play" viewBox="0 0 24 24"><path d="M7 4l13 8-13 8z"/></symbol>
-  <symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 3l8 3v6c0 4.5-3.4 8.3-8 9-4.6-.7-8-4.5-8-9V6z"/><path d="M9 12l2 2 4-4"/></symbol>
+  <symbol id="i-key" viewBox="0 0 24 24"><circle cx="7.5" cy="15.5" r="4.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M10.7 12.3 20 3m-4 4 3 3m-5-1 2 2" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></symbol>
+<symbol id="i-swap" viewBox="0 0 24 24"><path d="M4 8h14l-4-4M20 16H6l4 4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+<symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 3l8 3v6c0 4.5-3.4 8.3-8 9-4.6-.7-8-4.5-8-9V6z"/><path d="M9 12l2 2 4-4"/></symbol>
   <symbol id="i-pulse" viewBox="0 0 24 24"><path d="M3 12h4l3-8 4 16 3-8h4"/></symbol>
   <symbol id="i-plug" viewBox="0 0 24 24"><path d="M9 3v5M15 3v5M6 8h12v3a6 6 0 0 1-12 0zM12 17v4"/></symbol>
   <symbol id="i-edit" viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16z"/></symbol>
@@ -936,6 +958,7 @@ pre.code .mask{background:var(--fault-soft);color:var(--fault);border-radius:4px
             <button class="btn" data-permission="devices.create" onclick="$('csvFile').click()"><svg><use href="#i-up"/></svg>Import CSV</button>
             <input id="csvFile" type="file" accept=".csv,text/csv" class="hidden" onchange="importCSV(event)">
             <button class="btn btn-ghost" data-permission="devices.create" onclick="downloadCSVTemplate()">CSV template</button>
+            <button class="btn" data-permission="devices.credentials" onclick="openCredModal()"><svg class="ico"><use href="#i-key"/></svg>Change login</button>
             <button class="btn btn-primary" data-permission="devices.create" onclick="openAddDevice()"><svg><use href="#i-plus"/></svg>Add device</button>
           </div>
         </div>
@@ -1240,6 +1263,33 @@ pre.code .mask{background:var(--fault-soft);color:var(--fault);border-radius:4px
     <p id="userResult" class="msg"></p>
     <div class="form-actions"><button class="btn" onclick="closeModal('userModal')">Cancel</button><button class="btn btn-primary" onclick="saveUser()">Save user</button></div>
   </div></div></div>
+
+<div id="credModal" class="modal hidden" onclick="if(event.target===this&&!S.credRunning)closeModal('credModal')"><div class="modal-box" style="width:min(720px,100%)">
+  <div class="modal-head"><h3>Change device login</h3><button class="btn btn-ghost btn-sm btn-icon" onclick="if(!S.credRunning)closeModal('credModal')" aria-label="Close">✕</button></div>
+  <div class="modal-body" id="credForm">
+    <p class="muted" style="margin:0 0 14px">Change the username and password NCM uses to log in to many devices at once, for example after a password rotation. NCM changes only the login it stores; change the password on the devices first.</p>
+    <div class="h4" style="font-size:.72rem;font-weight:700;color:var(--muted);letter-spacing:.08em;text-transform:uppercase">Which devices</div>
+    <div class="form-grid" style="margin-top:8px">
+      <label class="f">Devices that log in as<select class="input" id="cr_user" onchange="credPreview()"></select></label>
+      <label class="f">Site<select class="input" id="cr_site" onchange="credPreview()"></select></label>
+    </div>
+    <p id="cr_match" class="msg" style="margin-top:10px"></p>
+    <div class="h4" style="margin-top:16px;font-size:.72rem;font-weight:700;color:var(--muted);letter-spacing:.08em;text-transform:uppercase">New login</div>
+    <div class="form-grid" style="margin-top:8px">
+      <label class="f" style="grid-column:1/-1">New username <span class="muted" style="font-weight:400">(leave empty to keep each device's username)</span><input class="input" id="cr_newuser" autocomplete="off"></label>
+      <label class="f">New password <span class="muted" style="font-weight:400">(empty = keep)</span><input class="input" id="cr_pass" type="password" autocomplete="new-password"></label>
+      <label class="f">Repeat new password<input class="input" id="cr_pass2" type="password" autocomplete="new-password"></label>
+    </div>
+    <label class="check" style="margin-top:14px"><input type="checkbox" id="cr_verify" checked>Log in to each device with the new login first, and save it only where it works (recommended)</label>
+    <p class="muted" style="font-size:.82rem;margin:6px 0 0 26px">Devices that do not accept the new login keep the old one, so their backups keep working. Without this, the new login is saved on every device straight away.</p>
+    <p id="cr_msg" class="msg"></p>
+    <div class="form-actions"><button class="btn" onclick="closeModal('credModal')">Cancel</button><button class="btn btn-primary" id="cr_go" onclick="credStart()">Change login</button></div>
+  </div>
+  <div class="modal-body hidden" id="credRun"></div></div></div>
+
+<div id="portModal" class="modal hidden" onclick="if(event.target===this&&!S.ptBusy)closeModal('portModal')"><div class="modal-box wide" style="width:min(1040px,100%)">
+  <div class="modal-head"><h3 id="ptTitle">Port configuration</h3><button class="btn btn-ghost btn-sm btn-icon" onclick="if(!S.ptBusy)closeModal('portModal')" aria-label="Close">✕</button></div>
+  <div class="modal-body" id="ptBody"></div></div></div>
 
 <div id="csvModal" class="modal hidden" onclick="if(event.target===this)closeModal('csvModal')"><div class="modal-box">
   <div class="modal-head"><h3>CSV import</h3><button class="btn btn-ghost btn-sm btn-icon" onclick="closeModal('csvModal')" aria-label="Close">✕</button></div>
@@ -1618,6 +1668,173 @@ async function backupAll(btn) {
   } catch (e) { if (e.message !== 'Unauthorized') toast(e.message, 'err'); }
   finally { btn.disabled = false; btn.innerHTML = html; loadSummary(); }
 }
+// ───────────── port copy / move / swap ─────────────
+const PORT_VENDORS = new Set(['cisco', 'cisco_nxos', 'arista', 'ruijie', 'dell_os10', 'huawei', 'h3c', 'juniper', 'aruba_cx', 'hp_procurve']);
+const PT_OPS = { move: ['Move', 'From port', 'To port', 'The cable moves: the new port gets the configuration, the old port is cleared.'],
+  copy: ['Copy', 'Copy from', 'Copy to', 'The new port gets the same configuration; the old port keeps its own.'],
+  swap: ['Swap', 'Port A', 'Port B', 'The two ports exchange their configuration (two cables swapped).'] };
+async function openPorts(id) {
+  S.pt = { id, op: 'move', source: '', target: '', after: 'clear', admin: 'source', job: null, confirm: '' };
+  $('ptTitle').textContent = 'Port configuration'; $('ptBody').innerHTML = '<p class="muted">Reading the ports from the latest backup…</p>';
+  openModal('portModal');
+  try {
+    const [d, hist] = await Promise.all([apiJSON('/api/ports/device/' + id), apiJSON('/api/ports/jobs?device_id=' + id)]);
+    S.pt.dev = d; S.pt.hist = hist;
+    $('ptTitle').textContent = `Port configuration · ${d.device.hostname}`;
+    renderPorts();
+  } catch (e) { $('ptBody').innerHTML = `<p class="msg error">${esc(e.message)}</p>`; }
+}
+function ptSummary(p) {
+  const v = p.mode === 'trunk' ? `trunk ${p.allowed === 'all' ? 'all' : (p.allowed || []).join(',')}` : p.mode === 'access' ? `access ${p.access}` : p.mode;
+  return [v, p.desc, p.shutdown ? 'shut down' : ''].filter(Boolean).join(' · ');
+}
+function ptPortCol(which) {
+  const t = S.pt, d = t.dev, sel = t[which], p = d.ports.find(x => x.name === sel), lbl = PT_OPS[t.op][which === 'source' ? 1 : 2];
+  const opts = d.ports.map(x => `<option value="${esc(x.name)}" ${x.name === sel ? 'selected' : ''}>${esc(x.name)}${ptSummary(x) ? ' — ' + esc(ptSummary(x).slice(0, 60)) : ''}</option>`).join('');
+  const lines = p ? [...(p.vlans?.t?.length ? [`(vlan ${p.vlans.t.join(',')} tagged)`] : []), ...(p.vlans?.u ? [`(vlan ${p.vlans.u} untagged)`] : []), ...p.lines] : [];
+  return `<div class="pt-col"><h4>${lbl}</h4>
+    ${d.dialect === 'junos' ? `<input class="input mono" list="ptList" value="${esc(sel)}" placeholder="ge-0/0/10" onchange="S.pt.${which}=this.value.trim();S.pt.job=null;renderPorts()"><datalist id="ptList">${d.ports.map(x => `<option value="${esc(x.name)}">`).join('')}</datalist>`
+      : `<select class="input" onchange="S.pt.${which}=this.value;S.pt.job=null;renderPorts()"><option value="">Choose a port</option>${opts}</select>`}
+    <div class="pt-cfg">${sel ? (lines.length ? lines.map(esc).join('\n') : '<span class="e">No configuration on this port.</span>') : '<span class="e">Pick a port to see its configuration.</span>'}</div>
+    ${p?.neighbor ? `<div class="pt-nb">Connected to <b>${esc(p.neighbor)}</b> (LLDP)</div>` : ''}</div>`;
+}
+function renderPorts() {
+  const t = S.pt, d = t.dev;
+  if (!d.supported) { $('ptBody').innerHTML = '<p class="msg error">Port copy, move and swap are not available for this vendor yet.</p>'; return; }
+  if (!d.has_backup) { $('ptBody').innerHTML = '<p class="msg error">NCM has no backup of this device to read the ports from. Back it up first.</p>'; return; }
+  const radio = (name, val, cur, label) => `<label><input type="radio" name="${name}" ${val === cur ? 'checked' : ''} onchange="S.pt.${name}='${val}';S.pt.job=null;renderPorts()">${label}</label>`;
+  const old = t.op === 'move' ? `<div class="g"><b>Old port after the move</b>${radio('after', 'clear', t.after, 'Remove its configuration')}${radio('after', 'clear_shutdown', t.after, 'Remove its configuration and shut it down')}</div>`
+    : t.op === 'copy' ? `<div class="g"><b>Old port</b>${radio('after', 'keep', t.after, 'Leave it as it is')}${radio('after', 'shutdown', t.after, 'Keep its configuration, shut it down')}</div>` : '';
+  const adm = `<div class="g"><b>${t.op === 'swap' ? 'Port state (shutdown)' : 'New port state (shutdown)'}</b>${radio('admin', 'source', t.admin, t.op === 'swap' ? 'Moves with the configuration' : 'Same as the old port')}${radio('admin', 'keep', t.admin, 'Keep as it is now')}</div>`;
+  $('ptBody').innerHTML = `
+    <div style="display:flex;gap:14px;align-items:center;flex-wrap:wrap"><div class="seg">${Object.entries(PT_OPS).map(([k, v]) => `<button class="${k === t.op ? 'on' : ''}" onclick="ptOp('${k}')">${v[0]}</button>`).join('')}</div><span class="muted" style="font-size:.87rem">${PT_OPS[t.op][3]}</span></div>
+    <div class="pt-grid">${ptPortCol('source')}${ptPortCol('target')}</div>
+    <div class="pt-opts">${old}${adm}</div>
+    <p class="muted" style="font-size:.8rem;margin-top:12px">From the backup of ${esc(d.backup_at ? ago(d.backup_at) : '—')}. NCM backs the device up again just before the change and stops if these ports changed since.</p>
+    <div class="form-actions" style="margin-top:8px"><button class="btn" onclick="closeModal('portModal')">Close</button><button class="btn btn-primary" ${t.source && t.target ? '' : 'disabled'} onclick="ptPreview(this)">Preview the change</button></div>
+    <div id="ptResult">${t.job ? ptJobView(t.job) : ''}</div>
+    ${t.hist?.length ? `<div class="pt-hist"><b>Recent port changes on this device</b>${t.hist.slice(0, 8).map(h => `<div><span class="pill ${ptPill(h.status)[1]}">${ptPill(h.status)[0]}</span><span>${esc(h.op)} ${esc(h.source)} → ${esc(h.target)}</span><span class="muted">${esc(ago(h.pushed_at || h.created_at))} by ${esc(h.created_by || '')}</span><button class="lnk" style="margin-left:auto" onclick="ptLoad(${h.id})">Open</button></div>`).join('')}</div>` : ''}`;
+}
+function ptOp(op) { S.pt.op = op; S.pt.after = op === 'move' ? 'clear' : 'keep'; S.pt.job = null; renderPorts(); }
+const ptPill = s => ({ preview: ['Preview', 'plain'], done: ['Done', 'ok'], failed: ['Failed', 'bad'], verify_failed: ['Check', 'warn'], rolled_back: ['Rolled back', 'plain'] })[s] || [s, 'plain'];
+async function ptPreview(btn) {
+  const t = S.pt;
+  await busy(btn, async () => {
+    try {
+      t.job = await apiJSON('/api/ports/plan', { method:'POST', body: JSON.stringify({ device_id: t.id, op: t.op, source: t.source, target: t.target, source_after: t.after, target_admin: t.admin }) });
+      t.confirm = ''; renderPorts(); $('ptResult').scrollIntoView({ behavior:'smooth', block:'start' });
+    } catch (e) { toast(e.message, 'err'); }
+  });
+}
+async function ptLoad(id) { try { S.pt.job = await apiJSON('/api/ports/jobs/' + id); renderPorts(); $('ptResult').scrollIntoView({ behavior:'smooth' }); } catch (e) { toast(e.message, 'err'); } }
+function ptDiff(before, after) {
+  const b = new Set(before), a = new Set(after);
+  const rows = [...before.filter(l => !a.has(l)).map(l => `<span class="d">${esc(l)}</span>`), ...after.map(l => b.has(l) ? esc(l) : `<span class="a">${esc(l)}</span>`)];
+  return rows.join('\n') || '<span class="e">No configuration</span>';
+}
+function ptJobView(j) {
+  const p = j.preview, r = j.results || {}, push = r.push, rb = r.rollback, pre = ptPill(j.status);
+  const canPush = j.status === 'preview' && p.ok, canRb = ['done', 'failed', 'verify_failed'].includes(j.status);
+  return `<div style="border-top:1px solid var(--line);margin-top:18px;padding-top:16px">
+    <div style="display:flex;gap:10px;align-items:center"><h3 style="font-size:1.05rem">${esc(PT_OPS[p.op][0])} ${esc(p.source)} → ${esc(p.target)}</h3><span class="pill ${pre[1]}">${pre[0]}</span></div>
+    ${p.checks.length ? `<ul class="pt-chk">${p.checks.map(c => `<li class="${c.level}">${esc(c.msg)}</li>`).join('')}</ul>` : ''}
+    <div class="pt-grid">${p.ports.map(x => `<div class="pt-col"><h4>${esc(x.name)}${x.changed ? '' : ' · unchanged'}</h4><div class="pt-ba"><div><small class="muted">Now</small><div class="pt-cfg">${x.before.map(esc).join('\n') || '<span class="e">No configuration</span>'}</div></div><div><small class="muted">After</small><div class="pt-cfg">${ptDiff(x.before, x.after)}</div></div></div></div>`).join('')}</div>
+    <details class="pt-d" ${j.status === 'preview' ? 'open' : ''}><summary>Commands (${p.commands.length})</summary><div class="codebox">${esc(p.commands.join('\n'))}</div></details>
+    <details class="pt-d"><summary>Rollback commands (${p.rollback.length})</summary><div class="codebox">${esc(p.rollback.join('\n'))}</div></details>
+    ${push ? ptRes('Push', push) : ''}${rb ? ptRes('Rollback', rb) : ''}
+    ${canPush || canRb ? (S.pt.dev.write_enabled ? `<div style="display:flex;gap:10px;align-items:end;margin-top:16px;flex-wrap:wrap">
+        <label class="f" style="margin:0;width:320px"><span>Type <b class="mono">${esc(p.target)}</b> to confirm</span><input class="input mono" id="ptConfirm" autocomplete="off" oninput="S.pt.confirm=this.value"></label>
+        ${canPush ? `<button class="btn btn-primary" onclick="ptRun(${j.id}, false, this)">Push to ${esc(p.device.hostname)}</button>` : ''}
+        ${canRb ? `<button class="btn btn-danger" onclick="ptRun(${j.id}, true, this)">Roll back</button>` : ''}</div>`
+      : `<p class="msg error">Configuration changes are turned off. A Super Admin can turn them on in VLANs, Settings.</p>`) : ''}
+    ${!p.ok && j.status === 'preview' ? `<p class="msg error">Fix the errors above first.</p>` : ''}</div>`;
+}
+function ptRes(label, x) {
+  return `<div class="pt-col" style="margin-top:12px"><b>${label}: ${x.status === 'ok' ? '<span style="color:var(--signal)">done</span>' : `<span style="color:var(--fault)">${esc(x.status)}</span>`}</b>
+    ${x.error ? `<p class="msg error" style="margin-top:4px">${esc(x.error)}</p>` : ''}${x.output ? `<details class="pt-d"><summary>Device output</summary><div class="codebox">${esc(x.output)}</div></details>` : ''}</div>`;
+}
+async function ptRun(id, rollback, btn) {
+  const p = S.pt.job.preview;
+  if (!confirm(rollback ? `Put ${p.source} and ${p.target} on ${p.device.hostname} back as they were?` : `Push this change to ${p.device.hostname} now?\n\nNCM backs the device up, pushes, saves, backs up again and checks the ports.`)) return;
+  S.ptBusy = true;
+  await busy(btn, async () => {
+    try {
+      S.pt.job = await apiJSON(`/api/ports/jobs/${id}/${rollback ? 'rollback' : 'push'}`, { method:'POST', body: JSON.stringify({ confirm: S.pt.confirm }) });
+      S.pt.hist = await apiJSON('/api/ports/jobs?device_id=' + S.pt.id).catch(() => S.pt.hist);
+      const st = S.pt.job.status;
+      toast(rollback ? (st === 'rolled_back' ? 'Ports put back as they were' : 'Rollback failed') : st === 'done' ? 'Port change pushed and checked' : st === 'verify_failed' ? 'Pushed, but the ports do not match the preview' : 'The change failed', st === 'done' || st === 'rolled_back' ? 'ok' : 'err');
+      renderPorts();
+    } catch (e) { toast(e.message, 'err'); }
+  });
+  S.ptBusy = false;
+}
+
+// ───────────── bulk login change ─────────────
+async function openCredModal() {
+  $('credForm').classList.remove('hidden'); $('credRun').classList.add('hidden');
+  ['cr_newuser', 'cr_pass', 'cr_pass2'].forEach(i => $(i).value = ''); $('cr_msg').textContent = ''; $('cr_verify').checked = true;
+  openModal('credModal');
+  try {
+    const us = await apiJSON('/api/devices/credentials/usernames');
+    $('cr_user').innerHTML = `<option value="">Any username</option>` + us.map(u => `<option value="${esc(u.username)}">${esc(u.username)} (${u.devices} device${u.devices === 1 ? '' : 's'})</option>`).join('');
+    if (us.length) $('cr_user').value = us[0].username;
+  } catch (e) { $('cr_msg').textContent = e.message; }
+  const sites = [...new Set(S.devices.map(d => d.site || 'DEFAULT'))].sort();
+  $('cr_site').innerHTML = `<option value="">All sites</option>` + sites.map(x => `<option value="${esc(x)}">${esc(x)}</option>`).join('');
+  credPreview();
+}
+function credFilter() {
+  const f = {}, u = $('cr_user').value, st = $('cr_site').value;
+  if (u) f.current_username = u; if (st) f.site = st; if (!u && !st) f.all = true;
+  return f;
+}
+async function credPreview() {
+  try {
+    const p = await apiJSON('/api/devices/credentials/preview', { method:'POST', body: JSON.stringify(credFilter()) });
+    S.credCount = p.count;
+    const names = p.devices.slice(0, 6).map(d => esc(d.hostname)).join(', ') + (p.count > 6 ? `, ${p.count - 6} more` : '');
+    $('cr_match').innerHTML = p.count ? `<b>${p.count} device${p.count === 1 ? '' : 's'}</b> match: ${names}` : 'No devices match.';
+    $('cr_go').textContent = p.count ? `Change login on ${p.count} device${p.count === 1 ? '' : 's'}` : 'Change login';
+    $('cr_go').disabled = !p.count;
+  } catch (e) { $('cr_match').textContent = e.message; }
+}
+async function credStart(retryIds) {
+  const nu = $('cr_newuser').value.trim(), pw = $('cr_pass').value, verify = retryIds ? false : $('cr_verify').checked;
+  if (!retryIds) {
+    if (!nu && !pw) { $('cr_msg').textContent = 'Enter a new username, a new password, or both.'; return; }
+    if (pw !== $('cr_pass2').value) { $('cr_msg').textContent = 'The two passwords are not the same.'; return; }
+    const what = [nu ? `username "${nu}"` : '', pw ? 'the new password' : ''].filter(Boolean).join(' and ');
+    if (!confirm(`${verify ? 'Try' : 'Save'} ${what} on ${S.credCount} device${S.credCount === 1 ? '' : 's'}?${verify ? '\n\nThe new login is saved only where it works.' : '\n\nIt is saved without testing.'}`)) return;
+  }
+  const body = { ...(retryIds ? { device_ids: retryIds } : credFilter()), verify };
+  if (nu) body.new_username = nu; if (pw) body.new_password = pw;
+  $('credForm').classList.add('hidden'); $('credRun').classList.remove('hidden'); S.credRunning = true;
+  try {
+    let run = await apiJSON('/api/devices/credentials', { method:'POST', body: JSON.stringify(body) });
+    const id = run.id;
+    while (true) {
+      run = await apiJSON('/api/devices/credentials/run/' + id);
+      renderCredRun(run);
+      if (run.finished_at) break;
+      await new Promise(r => setTimeout(r, 1000));
+    }
+    toast(`Login changed on ${run.updated} device${run.updated === 1 ? '' : 's'}${run.kept ? `, ${run.kept} kept the old login` : ''}`, run.kept ? 'err' : 'ok');
+    loadDevices(true);
+  } catch (e) { $('credRun').innerHTML = `<p class="msg err">${esc(e.message)}</p><div class="form-actions"><button class="btn" onclick="openCredModal()">Back</button></div>`; }
+  finally { S.credRunning = false; }
+}
+function renderCredRun(r) {
+  const pct = r.total ? Math.round(r.done * 100 / r.total) : 100, kept = r.results.filter(x => x.status === 'kept');
+  $('credRun').innerHTML = `
+    <div style="display:flex;justify-content:space-between;align-items:baseline"><b>${r.finished_at ? 'Done' : r.verify ? 'Testing the new login…' : 'Saving…'}</b><span class="muted">${r.done} / ${r.total}${r.seconds ? ` · ${r.seconds} s` : ''}</span></div>
+    <div style="height:8px;border-radius:4px;background:var(--raised);margin:10px 0 14px;overflow:hidden"><div style="height:100%;width:${pct}%;background:var(--signal);transition:width .4s"></div></div>
+    <div style="display:flex;gap:22px;font-size:.95rem"><span><b style="color:var(--signal)">${r.updated}</b> changed</span><span><b style="color:${r.kept ? 'var(--fault)' : 'var(--muted)'}">${r.kept}</b> kept the old login</span>${r.total - r.done ? `<span class="muted">${r.total - r.done} waiting</span>` : ''}</div>
+    ${kept.length ? `<div class="h4" style="margin-top:18px;font-size:.72rem;font-weight:700;color:var(--muted);letter-spacing:.08em;text-transform:uppercase">The new login did not work on these</div>
+      <div class="table-wrap" style="max-height:260px;overflow:auto;margin-top:6px"><table><thead><tr><th>Device</th><th>Site</th><th>Reason</th></tr></thead><tbody>
+      ${kept.sort((a, b) => (a.reason || '').localeCompare(b.reason || '') || a.hostname.localeCompare(b.hostname)).map(x => `<tr><td style="white-space:nowrap"><b>${esc(x.hostname)}</b></td><td>${esc(x.site || '')}</td><td title="${esc(x.message)}"><span class="pill ${x.reason === 'New login rejected' ? 'bad' : 'warn'}">${esc(x.reason || 'Failed')}</span> <span class="muted" style="font-size:.8rem">${esc((x.message || '').split('.')[0].slice(0, 90))}</span></td></tr>`).join('')}</tbody></table></div>
+      <p class="muted" style="font-size:.84rem;margin-top:8px">These still use their old login. <b>New login rejected</b>: the device does not have the new username or password yet. <b>Not reachable</b>: NCM could not connect, so the login was not tested; save it anyway if you know the device has the new login.</p>` : ''}
+    ${r.finished_at ? `<div class="form-actions">${kept.length ? `<button class="btn" onclick="if(confirm('Save the new login on these ${kept.length} devices without testing?'))credStart([${kept.map(x => x.device_id).join(',')}])">Save anyway on these ${kept.length}</button>` : ''}<button class="btn btn-primary" onclick="closeModal('credModal')">Close</button></div>` : ''}`;
+}
 function jumpDevice(h) { showPage('devices'); $('deviceSearch').value = h; S.site = ''; renderDevices(); }
 
 // ───────────── devices ─────────────
@@ -1651,6 +1868,7 @@ function renderDevices() {
         ${can('backups.view') ? `<button class="btn btn-sm btn-icon" title="View latest config" onclick="viewLatestConfig(${d.id},'${jsq(d.hostname)}')">${ico('eye')}</button>` : ''}
         ${can('backups.diff') ? `<button class="btn btn-sm btn-icon" title="Config changes" onclick="openDeviceChanges(${d.id})">${ico('diff')}</button>` : ''}
         ${can('schedules.edit') ? `<button class="btn btn-sm btn-icon" title="Schedule" onclick="openSchedule(${d.id})">${ico('clock')}</button>` : ''}
+        ${can('ports.change') && PORT_VENDORS.has(d.vendor) ? `<button class="btn btn-sm btn-icon" title="Move, copy or swap port configuration" onclick="openPorts(${d.id})">${ico('swap')}</button>` : ''}
         ${can('devices.edit') ? `<button class="btn btn-sm btn-icon" title="Edit" onclick="openEditDevice(${d.id})">${ico('edit')}</button>` : ''}
         ${can('devices.delete') ? `<button class="btn btn-sm btn-icon btn-danger" title="Delete" onclick="deleteDevice(${d.id},'${jsq(d.hostname)}')">${ico('trash')}</button>` : ''}
       </div></td></tr>`; }).join('')}</tbody></table>`;
