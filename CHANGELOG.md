@@ -1,5 +1,25 @@
 # Changelog
 
+## 2.7.1 (December 2026)
+
+**Added**
+- **Change login on many devices at once** (Devices → **Change login**), for password rotations. Pick the devices by the username they log in with now (for example every device using `user1`), by site, or all; enter a new username, a new password, or both.
+- **Test first (default):** NCM logs in to each device with the new login, 16 at a time, and saves it only where it works. Devices that reject it or cannot be reached keep the old login, so their backups keep working, and are listed with the reason (*New login rejected* / *Device not reachable*). **Save anyway on these** saves the new login on them without testing.
+- Or save the new login on every matched device straight away without testing.
+- NCM changes only the login it stores, not the users on the devices. The password is never shown, returned or logged; the audit log records `DEVICE_CREDENTIALS_BULK` with the device count, the new username and the filter.
+- New permission `devices.credentials` (Super Admin and Admin).
+- API: `GET /api/devices/credentials/usernames`, `POST /api/devices/credentials/preview`, `POST /api/devices/credentials`, `GET /api/devices/credentials/run/{id}`.
+- **Move, copy or swap port configuration** on a device (Devices → ⇄ on the device row), for example `XGigabitEthernet0/0/10` ↔ `0/0/11`:
+  - **Move**: the new port gets the old port's full configuration, the old port is cleared (optionally also shut down).
+  - **Copy**: the new port gets the same configuration; the old port stays as it is or is shut down. Ports with an IP address cannot be copied (use Move).
+  - **Swap**: the two ports exchange their configuration.
+  - The new port's shutdown state follows the old port, or stays as it is.
+  - Full port configuration (VLANs, mode, description, STP, storm control, LAG membership and the rest). Huawei, Cisco IOS/IOS-XE, NX-OS, Arista, Ruijie, Dell OS10, H3C, Juniper (Junos `set`), Aruba CX and HP ProCurve (including VLAN membership).
+  - Preview first: both ports before and after, warnings (the target has its own configuration or a live LLDP neighbour, different port types, aggregate interfaces), the exact commands and the rollback.
+  - Push: backup, a check that the ports have not changed since the preview, the commands in steps (stopping at the first rejected command; Junos changes are discarded), save, backup, and a check that the ports match the preview. **Roll back** puts both ports back as they were.
+  - Super Admin only, only when configuration changes are turned on, the port name must be typed to confirm, and every push and rollback is in the audit log (`PORT_MOVE`, `PORT_COPY`, `PORT_SWAP`, `PORT_ROLLBACK`).
+  - API: `GET /api/ports/device/{id}`, `POST /api/ports/plan`, `GET /api/ports/jobs`, `POST /api/ports/jobs/{id}/push`, `POST /api/ports/jobs/{id}/rollback`.
+
 ## 2.7.0 (December 2026)
 
 People use NCM on a NOC wall, on a laptop in the morning, and to find their way around a network. One layout did not fit all of them, so NCM now has six looks and each user picks their own.

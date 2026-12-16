@@ -110,3 +110,94 @@ def connection_test(device_id: int, db: Session = Depends(get_db),
                  status="SUCCESS" if result.get("success") else "FAILED",
                  details=result.get("message"))
     return result
+
+
+# ───────────── bulk login change (password rotation) ─────────────
+
+from pydantic import BaseModel as _BM, Field as _F, model_validator as _mv  # noqa: E402
+
+
+class CredFilter(_BM):
+    all: bool = False                                                  # every device
+    device_ids: list[int] | None = _F(default=None, max_length=10000)
+    current_username: str | None = _F(default=None, max_length=100)    # devices that log in as this user
+    site: str | None = _F(default=None, max_length=100)
+    vendor: str | None = _F(default=None, max_length=50)
+
+    @_mv(mode="after")
+    def _some_filter(self):
+        if not (self.all or self.device_ids or self.current_username or self.site or self.vendor):
+            raise ValueError("Choose which devices: a current username, site, vendor, devices, or all")
+        return self
+
+
+class CredChange(CredFilter):
+    new_username: str | None = _F(default=None, max_length=100)
+    new_password: str | None = _F(default=None, max_length=200)
+    verify: bool = True                                                # test the new login first, save only where it works
+
+    @_mv(mode="after")
+    def _something_to_change(self):
+        self.new_username = (self.new_username or "").strip() or None
+        if not self.new_username and not self.new_password:
+            raise ValueError("Enter a new username, a new password, or both")
+        return self
+
+
+def _matched(db: Session, f: CredFilter) -> list[Device]:
+    q = db.query(Device)
+    if f.device_ids:
+        q = q.filter(Device.id.in_(f.device_ids))
+    if f.current_username:
+        q = q.filter(Device.username == f.current_username.strip())
+    if f.site:
+        q = q.filter(Device.site == f.site)
+    if f.vendor:
+        q = q.filter(Device.vendor == f.vendor.lower())
+    return q.order_by(Device.site, Device.hostname).all()
+
+
+@router.get("/credentials/usernames")
+def credential_usernames(db: Session = Depends(get_db), user=Depends(require_permission("devices.credentials"))):
+    """The usernames devices log in with now, and how many devices use each."""
+    from sqlalchemy import func
+    rows = db.query(Device.username, func.count(Device.id)).group_by(Device.username).order_by(func.count(Device.id).desc()).all()
+    return [{"username": u, "devices": n} for u, n in rows]
+
+
+@router.post("/credentials/preview")
+def credential_preview(data: CredFilter, db: Session = Depends(get_db), user=Depends(require_permission("devices.credentials"))):
+    devs = _matched(db, data)
+    return {"count": len(devs), "devices": [{"id": d.id, "hostname": d.hostname, "site": d.site, "vendor": d.vendor,
+                                              "username": d.username, "enabled": d.enabled} for d in devs]}
+
+
+@router.post("/credentials")
+def credential_change(data: CredChange, db: Session = Depends(get_db), user=Depends(require_permission("devices.credentials"))):
+    """Change the login NCM uses on many devices. With verify, the new login is tried first and saved only where it works."""
+    from app.services import credentials
+    devs = _matched(db, data)
+    if not devs:
+        raise HTTPException(400, "No devices match")
+    try:
+        run = credentials.start([{"id": d.id, "hostname": d.hostname, "site": d.site} for d in devs],
+                                data.new_username, data.new_password, data.verify, user.username)
+    except RuntimeError as exc:
+        raise HTTPException(409, str(exc))
+    what = ", ".join(x for x in (f"username={data.new_username}" if data.new_username else "",
+                                 "password" if data.new_password else "") if x)
+    scope = ";".join(f"{k}={v}" for k, v in (("all", data.all or None), ("current_username", data.current_username),
+                                             ("site", data.site), ("vendor", data.vendor),
+                                             ("ids", len(data.device_ids) if data.device_ids else None)) if v)
+    record_audit(db, user, "DEVICE_CREDENTIALS_BULK", "device", "bulk",
+                 details=f"{len(devs)} devices; changed {what}; {scope}; {'verify first' if data.verify else 'saved without test'}")
+    return {k: v for k, v in run.items() if k != "results"}
+
+
+@router.get("/credentials/run/{run_id}")
+def credential_run(run_id: str, user=Depends(require_permission("devices.credentials"))):
+    from app.services import credentials
+    r = credentials.get(run_id)
+    if not r:
+        raise HTTPException(404, "Run not found")
+    return r

@@ -3,7 +3,7 @@
 
 PERMISSIONS = {
     "dashboard.view",
-    "devices.view", "devices.create", "devices.edit", "devices.delete", "devices.test",
+    "devices.view", "devices.create", "devices.edit", "devices.delete", "devices.test", "devices.credentials",
     "backups.view", "backups.run", "backups.download", "backups.delete", "backups.diff",
     "schedules.view", "schedules.create", "schedules.edit", "schedules.delete",
     "files.view",
@@ -14,13 +14,14 @@ PERMISSIONS = {
     "audit.view", "security.view",
     "system.view", "system.update",
     "vlan.view", "vlan.discover", "vlan.plan", "vlan.push", "vlan.manage",
+    "ports.change",
 }
 
 ROLE_PERMISSIONS = {
     "super_admin": PERMISSIONS,
     "admin": {
         "dashboard.view",
-        "devices.view", "devices.create", "devices.edit", "devices.delete", "devices.test",
+        "devices.view", "devices.create", "devices.edit", "devices.delete", "devices.test", "devices.credentials",
         "backups.view", "backups.run", "backups.download", "backups.delete", "backups.diff",
         "schedules.view", "schedules.create", "schedules.edit", "schedules.delete",
         "files.view",
@@ -51,7 +52,7 @@ ROLES = ROLE_PERMISSIONS
 
 # Anything that changes a device's configuration is for Super Admins only, whatever
 # the permission table says (checked again at the point of use).
-NETWORK_CHANGE = {"vlan.plan", "vlan.push", "vlan.manage"}
+NETWORK_CHANGE = {"vlan.plan", "vlan.push", "vlan.manage", "ports.change"}
 
 
 def has_permission(role: str, permission: str) -> bool:
