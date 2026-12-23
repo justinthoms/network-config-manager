@@ -13,3 +13,4 @@ from app.models.ai_provider import AIProvider  # noqa: F401
 from app.models.health import HealthCheck  # noqa: F401
 from app.models.vlan_job import VlanJob  # noqa: F401
 from app.models.port_job import PortJob  # noqa: F401
+from app.models.net_entry import NetEntry  # noqa: F401

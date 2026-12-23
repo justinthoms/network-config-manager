@@ -223,7 +223,7 @@ _UNSUPPORTED_RE = _re.compile(
     _re.IGNORECASE)
 
 
-def run_show_commands(device, commands: list[str], max_chars: int = 60000) -> dict:
+def run_show_commands(device, commands: list[str], max_chars: int = 60000, max_chars_for: dict | None = None) -> dict:
     """Run several read-only commands in ONE SSH session.
 
     Returns {"prompt": str, "results": [{"command", "output", "ok", "error"}]}.
@@ -254,8 +254,9 @@ def run_show_commands(device, commands: list[str], max_chars: int = 60000) -> di
                 results.append({"command": cmd, "output": "", "ok": False,
                                 "error": f"{type(exc).__name__}: {exc}"})
                 continue
-            if len(out) > max_chars:
-                out = out[:max_chars] + "\n<OUTPUT TRUNCATED>"
+            limit = (max_chars_for or {}).get(original, max_chars)
+            if len(out) > limit:
+                out = out[:limit] + "\n<OUTPUT TRUNCATED>"
             bad = _UNSUPPORTED_RE.search(out[:400])
             results.append({"command": cmd, "output": out, "ok": not bad,
                             "error": "Command not supported on this device" if bad else None})

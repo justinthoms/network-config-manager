@@ -1,6 +1,6 @@
 # Network Config Manager (NCM)
 
-[![Version](https://img.shields.io/badge/version-2.7.1-1f4fd8)](CHANGELOG.md)
+[![Version](https://img.shields.io/badge/version-2.8.0-1f4fd8)](CHANGELOG.md)
 [![Python](https://img.shields.io/badge/python-3.10%2B-3776ab)](#quick-start)
 [![Vendors](https://img.shields.io/badge/vendors-20-555)](#supported-vendors)
 [![License: MIT](https://img.shields.io/badge/license-MIT-green)](#license)
@@ -26,6 +26,9 @@ Built for NOC and network operations teams who want a simple, private alternativ
 - 🎨 **Six looks** to choose from: Classic Light, Classic Dark, NOC Night, Paper Ops, Topology and Bento. Each user picks their own in My profile; a Super Admin sets the default.
 - 🔑 **Bulk login change** after a password rotation: new username and/or password for every device that logs in as a given user (or a site, or all), tested on each device first.
 - ⇄ **Move, copy or swap port configuration** on a switch (e.g. a cable moves from port 10 to 11), with preview, rollback and checks; 10 vendors.
+- 📋 **Inventory**: model, software version, serial number and uptime of every device, software versions per model with older ones flagged, CSV export.
+- 📍 **Find a MAC or IP**: NCM reads MAC and ARP tables and shows the switch and access port where a device is plugged in, its VLAN and IP, and since when.
+- 🖥 **NCM server health**: CPU, memory and storage of the server NCM runs on, NCM's own disk use, and a warning before the disk fills up.
 - 📥 CSV import/export, installable as a web app.
 
 ## Looks

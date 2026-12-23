@@ -14,3 +14,4 @@ cryptography==45.0.6
 APScheduler==3.11.0
 httpx==0.28.1
 alembic==1.16.4
+psutil==7.0.0

@@ -108,7 +108,7 @@ html[data-look="paper"] .page-head h1 em{color:var(--signal)}
 html[data-look="paper"] .panel-head h3{font-size:.8rem;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);font-weight:650}
 html[data-look="bento"] .appbar{background:var(--paper);border-bottom-color:var(--line)}
 html[data-look="bento"] .tabs{align-items:center;gap:2px}
-html[data-look="bento"] .tabs button{height:36px;border-bottom:0;border-radius:20px;padding:0 11px}
+html[data-look="bento"] .tabs button{height:36px;border-bottom:0;border-radius:20px;padding:0 9px;font-size:.9rem}
 html[data-look="bento"] .tabs button.active{background:var(--raised);color:var(--text);border:0}
 
 /* sidebar variants: NOC Night and Topology */
@@ -218,6 +218,36 @@ html[data-look="noc"] #appShell .main,html[data-look="topology"] #appShell .main
 .look-pv .nv{position:absolute}.look-pv .cd{position:absolute;border-radius:5px}
 .look-card .nm{padding:10px 12px 12px}.look-card .nm b{display:block;font-size:.95rem}.look-card .nm span{font-size:.8rem;color:var(--muted)}
 
+/* inventory, MAC/IP, server */
+.iv-models{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:12px}
+.iv-model{border:1px solid var(--line);border-radius:var(--r);padding:12px 14px;background:var(--surface)}
+.iv-model .t{display:flex;align-items:center;gap:8px;font-weight:650}
+.iv-model .t small{margin-left:auto;color:var(--muted);font-weight:500}
+.iv-vers{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+.iv-ver{font-family:var(--mono);font-size:.76rem;padding:3px 8px;border-radius:6px;background:var(--raised);border:1px solid var(--line)}
+.iv-ver.new{background:var(--link-soft);border-color:transparent;color:var(--link)}
+.iv-ver.old{background:var(--act-soft);border-color:transparent}
+.iv-ver b{margin-left:6px}
+.mono-sm{font-family:var(--mono);font-size:.8rem}
+.fd-search{display:flex;gap:10px;align-items:center}
+.fd-search .input{height:48px;font-size:1.05rem;font-family:var(--mono)}
+.fd-res{border:1px solid var(--line);border-radius:var(--r-lg);background:var(--surface);margin-top:14px;overflow:hidden}
+.fd-hero{display:flex;gap:16px;align-items:center;padding:16px 18px;border-bottom:1px solid var(--line)}
+.fd-hero .mac{font-family:var(--mono);font-size:1.1rem;font-weight:700}
+.fd-where{padding:14px 18px;background:var(--signal-soft);display:flex;gap:14px;align-items:center;flex-wrap:wrap}
+.fd-where.up{background:var(--act-soft)}
+.fd-where .big{font-size:1.15rem;font-weight:700}
+.fd-where .port{font-family:var(--mono);font-weight:700}
+.srv{display:grid;grid-template-columns:repeat(3,minmax(0,1fr)) 1.3fr;gap:12px;margin-bottom:16px}
+.srv-c{border:1px solid var(--line);border-radius:var(--r);background:var(--surface);padding:14px 16px;min-width:0}
+.srv-c .l{font-size:.72rem;font-weight:700;color:var(--muted);letter-spacing:.08em;text-transform:uppercase;display:flex;justify-content:space-between}
+.srv-c .v{font-size:1.8rem;font-weight:700;margin-top:6px;letter-spacing:-.02em}
+.srv-c .d{font-size:.8rem;color:var(--muted);margin-top:2px}
+.srv-bar{height:7px;border-radius:4px;background:var(--raised);margin-top:10px;overflow:hidden}
+.srv-bar i{display:block;height:100%;border-radius:4px}
+.srv-kv{display:grid;grid-template-columns:auto 1fr;gap:4px 12px;font-size:.82rem;margin-top:8px}
+.srv-kv span{color:var(--muted)}
+@media(max-width:1000px){.srv{grid-template-columns:repeat(2,minmax(0,1fr))}}
 /* port copy / move / swap */
 .pt-grid{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-top:14px}
 .pt-col{border:1px solid var(--line);border-radius:var(--r);padding:12px;background:var(--surface);min-width:0}
@@ -871,6 +901,7 @@ pre.code .mask{background:var(--fault-soft);color:var(--fault);border-radius:4px
     <nav class="tabs" id="nav">
       <button data-page="dashboard">Overview</button>
       <button data-page="devices" data-permission="devices.view">Devices</button>
+      <button data-page="inventory" data-permission="devices.view" title="Inventory and MAC / IP search">Inventory</button>
       <button data-page="health" data-permission="health.view">Health<span class="count hidden" id="navHealth"></span></button>
       <button data-page="backups" data-permission="backups.view">Backups<span class="count hidden" id="navFailed"></span></button>
       <button data-page="search" data-permission="backups.view" title="Search text in every device configuration">Search</button>
@@ -1104,11 +1135,22 @@ pre.code .mask{background:var(--fault-soft);color:var(--fault);border-radius:4px
             <button class="btn btn-primary" data-permission="health.run" id="hlRunAll" onclick="runHealthAll(this)"><svg><use href="#i-play"/></svg>Check all devices</button>
           </div>
         </div>
+        <div id="srvPanel" data-permission="system.view"></div>
         <div id="hlRun"></div>
         <div class="hl-strip" id="hlStrip"></div>
         <div class="panel"><div class="panel-head"><div><h3>Devices</h3><p id="hlSched" class="muted"></p></div>
           <input class="input" id="hlSearch" placeholder="Filter by hostname, IP or site" style="width:240px" oninput="renderHealthTable()"></div>
           <div class="table-wrap" id="hlTable"><div class="panel-body"><div class="skel"></div></div></div></div>
+      </section>
+
+      <!-- INVENTORY -->
+      <section id="page-inventory" class="page">
+        <div class="page-head">
+          <div><h1>Inventory</h1><p id="invSub">Model, software version and serial number of every device, and where a MAC or IP address is connected.</p></div>
+          <div class="toolbar"><div class="seg" id="invTabs"><button class="on" data-v="hw" onclick="invTab('hw')">Hardware &amp; software</button><button data-v="find" onclick="invTab('find')">Find MAC / IP</button></div></div>
+        </div>
+        <div id="invHw"></div>
+        <div id="invFind" class="hidden"></div>
       </section>
 
       <!-- AI REVIEW -->
@@ -1511,9 +1553,9 @@ $('loginForm').onsubmit = e => { e.preventDefault(); login(); };
 
 // ───────────── navigation ─────────────
 const TITLES = { dashboard:'Overview', devices:'Devices', backups:'Backups', diff:'Config changes', search:'Config search', files:'File browser',
-  schedules:'Schedules', health:'Device health', cloud:'Cloud backup', ai:'AI review', profile:'My profile', users:'Users', audit:'Audit log', security:'Security', updates:'Updates', roadmap:'Roadmap', vlans:'VLANs' };
+  schedules:'Schedules', health:'Device health', cloud:'Cloud backup', ai:'AI review', profile:'My profile', users:'Users', audit:'Audit log', security:'Security', updates:'Updates', roadmap:'Roadmap', vlans:'VLANs', inventory:'Inventory' };
 const PAGE_PERM = { devices:'devices.view', backups:'backups.view', search:'backups.view', diff:'backups.diff', files:'files.view',
-  schedules:'schedules.view', health:'health.view', cloud:'cloud.view', ai:'ai.view', users:'users.view', audit:'audit.view', security:'security.view', updates:'system.view', vlans:'vlan.view' };
+  schedules:'schedules.view', health:'health.view', cloud:'cloud.view', ai:'ai.view', users:'users.view', audit:'audit.view', security:'security.view', updates:'system.view', vlans:'vlan.view', inventory:'devices.view' };
 document.querySelectorAll('#nav button[data-page], #userMenu button[data-page]').forEach(b => b.onclick = () => { $('userMenu').classList.add('hidden'); showPage(b.dataset.page); });
 function toggleUserMenu(e) { e.stopPropagation(); $('userMenu').classList.toggle('hidden'); }
 document.addEventListener('click', e => { if (!e.target.closest('.umenu')) $('userMenu').classList.add('hidden'); });
@@ -1542,7 +1584,8 @@ function refreshCurrent(fromNav) {
   if (n === 'files') browse(S.files.path);
   if (n === 'schedules') loadSchedules();
   if (n === 'cloud') loadCloud();
-  if (n === 'health') loadHealth();
+  if (n === 'health') { loadHealth(); loadServer(); }
+  if (n === 'inventory') loadInventory();
   if (n === 'users') loadUsers();
   if (n === 'audit') loadAudit();
   if (n === 'security') loadSecurity();
@@ -1564,6 +1607,10 @@ async function bootData() {
   fillDeviceSelects();
   loadVersion();
   apiJSON('/api/ui/appearance').then(a => { S.appearance = a; applyLook(a.look); }).catch(() => {});
+  if (can('system.view')) apiJSON('/api/inventory/server').then(v => {      // tell admins early when the NCM disk fills up
+    S.server = v; const bad = v.issues.find(i => /^Disk/.test(i.msg)) || v.issues.find(i => i.level === 'critical' && /^Memory/.test(i.msg));
+    if (bad) toast('NCM server: ' + bad.msg, 'err');
+  }).catch(() => {});
 }
 
 // ───────────── overview ─────────────
@@ -1668,6 +1715,139 @@ async function backupAll(btn) {
   } catch (e) { if (e.message !== 'Unauthorized') toast(e.message, 'err'); }
   finally { btn.disabled = false; btn.innerHTML = html; loadSummary(); }
 }
+// ───────────── inventory ─────────────
+const fmtBytes = b => b == null ? '—' : b < 1024 ? b + ' B' : b < 1048576 ? (b / 1024).toFixed(0) + ' KB' : b < 1073741824 ? (b / 1048576).toFixed(b < 10485760 ? 1 : 0) + ' MB' : (b / 1073741824).toFixed(b < 10737418240 ? 1 : 0) + ' GB';
+const fmtDur = s => { if (s == null) return '—'; const d = Math.floor(s / 86400), h = Math.floor(s % 86400 / 3600), m = Math.floor(s % 3600 / 60); return d ? `${d}d ${h}h` : h ? `${h}h ${m}m` : `${m}m`; };
+S.inv = { tab: 'hw', q: '', older: false };
+function invTab(t) {
+  S.inv.tab = t;
+  document.querySelectorAll('#invTabs button').forEach(b => b.classList.toggle('on', b.dataset.v === t));
+  $('invHw').classList.toggle('hidden', t !== 'hw'); $('invFind').classList.toggle('hidden', t !== 'find');
+  if (t === 'find') { loadFind(); setTimeout(() => $('fdQ')?.focus(), 50); } else loadInventory();
+}
+async function loadInventory() {
+  if (S.inv.tab === 'find') return loadFind();
+  if (!S.inv.data) $('invHw').innerHTML = '<div class="panel"><div class="panel-body"><div class="skel"></div></div></div>';
+  try { S.inv.data = await apiJSON('/api/inventory'); renderInventory(); }
+  catch (e) { $('invHw').innerHTML = `<p class="msg error">${esc(e.message)}</p>`; }
+}
+function invRows() {
+  const q = S.inv.q.toLowerCase();
+  return S.inv.data.devices.filter(r => (!S.inv.older || r.older) && (!q || [r.hostname, r.site, r.model, r.version, r.serial, r.ip, VENDOR_NAMES[r.vendor] || r.vendor].join(' ').toLowerCase().includes(q)));
+}
+function renderInventory() {
+  const d = S.inv.data, c = d.counts;
+  const k = (l, v, sub, cls = '') => `<div class="srv-c"><div class="l"><span>${l}</span></div><div class="v" ${cls ? 'style="color:var(--act)"' : ''}>${v}</div><div class="d">${sub}</div></div>`;
+  const missing = c.devices - c.with_facts;
+  $('invHw').innerHTML = `
+    <div class="srv" style="grid-template-columns:repeat(4,minmax(0,1fr))">
+      ${k('Devices', c.devices, `${c.with_facts} with model and software read`)}
+      ${k('Serial numbers', c.with_serial, c.devices - c.with_serial ? `${c.devices - c.with_serial} not read yet` : 'all read')}
+      ${k('Models', c.models, 'vendor and model combinations')}
+      ${k('Older software', c.older, c.older ? 'not on the newest version for their model' : 'every model on one version', c.older ? 'warn' : '')}</div>
+    ${missing ? `<div class="vw-note" style="border-radius:var(--r);margin-bottom:14px">${missing} device${missing === 1 ? ' has' : 's have'} no model, software or serial yet. NCM reads them during health checks${can('health.run') ? `: <button class="lnk" onclick="showPage('health')">run a health check</button>` : '.'}</div>` : ''}
+    ${d.models.length ? `<div class="panel"><div class="panel-head"><div><h3>Software by model</h3><p class="muted">The newest version NCM has seen for each model is highlighted; older versions are in amber. Click a version to list its devices.</p></div></div><div class="panel-body"><div class="iv-models">
+      ${d.models.map(m => `<div class="iv-model"><div class="t">${vendorBadge({ vendor:m.vendor })}<span>${esc(m.model)}</span><small>${m.devices} device${m.devices === 1 ? '' : 's'}</small></div><div class="iv-vers">${m.versions.map(v => `<button class="iv-ver ${v.version === m.newest ? 'new' : 'old'}" onclick="S.inv.q='${jsq(v.version)}';S.inv.older=false;renderInventory()" title="Show these devices">${esc(v.version)}<b>${v.devices}</b></button>`).join('')}</div></div>`).join('')}</div></div></div>` : ''}
+    <div class="panel"><div class="panel-head"><h3>Devices</h3>
+      <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><label class="check" style="margin:0"><input type="checkbox" ${S.inv.older ? 'checked' : ''} onchange="S.inv.older=this.checked;renderInvTable()">Older software only</label>
+        <input class="input" id="invQ" placeholder="Filter: hostname, model, version, serial" style="width:270px" value="${esc(S.inv.q)}" oninput="S.inv.q=this.value;renderInvTable()">
+        <button class="btn btn-sm" onclick="exportInventory()">${ico('download')}Export CSV</button></div></div>
+      <div class="table-wrap" id="invTable"></div></div>`;
+  renderInvTable();
+}
+function renderInvTable() {
+  const rows = invRows();
+  $('invTable').innerHTML = rows.length ? `<table class="t"><thead><tr><th>Device</th><th>Site</th><th>Model</th><th>Software</th><th>Serial number</th><th>Uptime</th><th>Read</th></tr></thead><tbody>
+    ${rows.map(r => `<tr><td><div class="dev">${vendorBadge(r)}<div><b>${esc(r.hostname)}</b><div class="sub">${esc(r.ip)}</div></div></div></td><td>${esc(r.site || '')}</td>
+      <td>${esc(r.model || '—')}<div class="sub">${esc(VENDOR_NAMES[r.vendor] || r.vendor)}</div></td>
+      <td>${r.version ? `<span class="mono-sm">${esc(r.version)}</span>${r.older ? `<div><span class="pill warn" style="font-size:.7rem" title="Newest seen for ${esc(r.model || '')}: ${esc(r.newest_for_model)}">older, newest ${esc(r.newest_for_model)}</span></div>` : ''}` : '<span class="muted">—</span>'}</td>
+      <td>${r.serial ? `<span class="mono-sm">${esc(r.serial)}</span>` : '<span class="muted">—</span>'}</td>
+      <td style="font-size:.84rem">${esc(r.uptime || '—')}</td><td class="muted" style="font-size:.82rem">${r.read_at ? esc(ago(r.read_at)) : 'never'}</td></tr>`).join('')}</tbody></table>`
+    : '<div class="panel-body"><div class="lx-empty">No devices match.</div></div>';
+}
+function exportInventory() {
+  const cols = ['hostname', 'ip', 'site', 'vendor', 'model', 'version', 'serial', 'uptime', 'older', 'newest_for_model', 'read_at', 'last_backup_at'];
+  const q = v => { v = v == null ? '' : String(v); return /[",\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; };
+  const csv = [cols.join(','), ...invRows().map(r => cols.map(c => q(r[c])).join(','))].join('\n');
+  const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([csv], { type:'text/csv' }));
+  a.download = `ncm-inventory-${new Date().toISOString().slice(0, 10)}.csv`; a.click(); URL.revokeObjectURL(a.href);
+}
+
+// ── find MAC / IP ──
+async function loadFind() {
+  if (!$('fdQ')) $('invFind').innerHTML = `
+    <div class="panel"><div class="panel-body">
+      <form class="fd-search" onsubmit="event.preventDefault();runFind()"><input class="input" id="fdQ" placeholder="MAC address (or its last digits) or IP address" autocomplete="off" spellcheck="false"><button class="btn btn-primary" style="height:48px">${ico('search')}Find</button></form>
+      <div id="fdStats" class="muted" style="font-size:.84rem;margin-top:10px"></div></div></div>
+    <div id="fdOut"></div>`;
+  try { S.tables = await apiJSON('/api/inventory/tables'); renderFindStats(); } catch (_) {}
+}
+function renderFindStats() {
+  const t = S.tables, r = t.refresh || {};
+  $('fdStats').innerHTML = `${t.macs.toLocaleString()} MAC and ${t.arps.toLocaleString()} ARP entries from ${t.devices} device${t.devices === 1 ? '' : 's'}${t.last_read ? `, read ${esc(ago(t.last_read))}` : ''}.
+    ${t.enabled ? 'Tables are read with every health check.' : 'Tables are not read with health checks.'}
+    ${r.running ? ` <b>Reading tables: ${r.done} / ${r.total}</b>` : can('health.run') ? ` <button class="lnk" onclick="refreshTables(this)">Read all tables now</button>` : ''}
+    ${can('health.manage') ? ` · <button class="lnk" onclick="toggleTables()">${t.enabled ? 'Stop reading them with health checks' : 'Read them with health checks'}</button>` : ''}`;
+  if (r.running) setTimeout(async () => { try { S.tables = await apiJSON('/api/inventory/tables'); if (S.page === 'inventory') renderFindStats(); } catch (_) {} }, 2000);
+}
+async function refreshTables(btn) {
+  try { await apiJSON('/api/inventory/tables/refresh', { method:'POST' }); S.tables = await apiJSON('/api/inventory/tables'); renderFindStats(); toast('Reading MAC and ARP tables from every device'); }
+  catch (e) { toast(e.message, 'err'); }
+}
+async function toggleTables() {
+  try { S.tables = await apiJSON('/api/inventory/tables/settings', { method:'PUT', body: JSON.stringify({ enabled: !S.tables.enabled }) }); renderFindStats(); }
+  catch (e) { toast(e.message, 'err'); }
+}
+async function runFind() {
+  const q = $('fdQ').value.trim(); if (!q) return;
+  $('fdOut').innerHTML = '<div class="panel"><div class="panel-body"><div class="skel"></div></div></div>';
+  try {
+    const r = await apiJSON('/api/inventory/find?q=' + encodeURIComponent(q));
+    if (r.error) { $('fdOut').innerHTML = `<p class="msg error">${esc(r.error)}</p>`; return; }
+    if (!r.results.length) { $('fdOut').innerHTML = `<div class="panel"><div class="panel-body"><div class="lx-empty">${esc(q)} is not in any MAC or ARP table NCM has read.${S.tables && !S.tables.macs ? ' No tables have been read yet.' : ''}</div></div></div>`; return; }
+    $('fdOut').innerHTML = (r.count > r.results.length ? `<p class="muted">Showing ${r.results.length} of ${r.count}.</p>` : '') + r.results.map(findCard).join('');
+  } catch (e) { $('fdOut').innerHTML = `<p class="msg error">${esc(e.message)}</p>`; }
+}
+function findCard(x) {
+  const b = x.best;
+  const where = b ? `<div class="fd-where ${x.best_is_edge ? '' : 'up'}">${vendorBadge({ vendor:b.vendor })}<div><div class="muted" style="font-size:.78rem">${x.best_is_edge ? 'Connected at' : 'Seen only on uplinks; closest'}</div>
+      <div class="big">${esc(b.hostname)} <span class="port">${esc(b.port)}</span></div></div>
+      <div style="display:flex;gap:18px;margin-left:auto;font-size:.88rem;flex-wrap:wrap">${b.vlan ? `<span><span class="muted">VLAN</span> <b>${esc(b.vlan)}</b></span>` : ''}${b.site ? `<span><span class="muted">Site</span> <b>${esc(b.site)}</b></span>` : ''}<span><span class="muted">Seen</span> <b>${esc(ago(b.last_seen))}</b></span>${b.first_seen ? `<span><span class="muted">On this port since</span> <b>${esc(ago(b.first_seen))}</b></span>` : ''}</div></div>`
+    : `<div class="fd-where up"><div>Not in any MAC table: only in ARP. The device may be behind a router or a switch NCM does not read.</div></div>`;
+  return `<div class="fd-res"><div class="fd-hero"><span class="mac">${esc(x.mac)}</span>${x.ips.map(i => `<span class="pill plain mono-sm">${esc(i.ip)}</span>`).join('')}</div>${where}
+    ${x.locations.length > 1 || x.ips.length ? `<div class="table-wrap"><table class="t"><thead><tr><th>Seen on</th><th>Port / interface</th><th>VLAN</th><th>Port type</th><th>Last seen</th></tr></thead><tbody>
+      ${x.locations.map(l => `<tr><td><b>${esc(l.hostname)}</b> <span class="muted">${esc(l.site || '')}</span></td><td class="mono-sm">${esc(l.port)}</td><td>${esc(l.vlan || '')}</td><td>${l.uplink ? `<span class="pill plain" title="${esc(l.why)}">uplink · ${esc(l.why)}</span>` : `<span class="pill ok">access · ${l.macs_on_port} MAC${l.macs_on_port === 1 ? '' : 's'}</span>`}</td><td class="muted">${esc(ago(l.last_seen))}</td></tr>`).join('')}
+      ${x.ips.map(i => `<tr><td><b>${esc(i.hostname)}</b> <span class="muted">ARP</span></td><td class="mono-sm">${esc(i.interface || '')}</td><td>${esc(i.vlan || '')}</td><td><span class="pill plain">IP ${esc(i.ip)}</span></td><td class="muted">${esc(ago(i.last_seen))}</td></tr>`).join('')}</tbody></table></div>` : ''}</div>`;
+}
+
+// ── NCM server health ──
+async function loadServer() {
+  if (!can('system.view') || !$('srvPanel')) return;
+  try { S.server = await apiJSON('/api/inventory/server'); renderServer(); } catch (_) {}
+  clearTimeout(S.srvTimer);
+  S.srvTimer = setTimeout(() => { if (S.page === 'health') loadServer(); }, 30000);
+}
+function renderServer() {
+  const v = S.server, col = l => l === 'critical' ? 'var(--fault)' : l === 'warning' ? 'var(--act)' : 'var(--signal)';
+  const disk = v.disks.slice().sort((a, b) => b.percent - a.percent)[0] || {};
+  const card = (l, val, sub, pct, lv, sp) => `<div class="srv-c"><div class="l"><span>${l}</span>${lv === 'warning' || lv === 'critical' ? `<span style="color:${col(lv)}">${lv}</span>` : ''}</div><div class="v">${val}</div><div class="d">${sub}</div>
+    ${pct != null ? `<div class="srv-bar"><i style="width:${Math.min(100, pct)}%;background:${col(lv)}"></i></div>` : ''}${sp || ''}</div>`;
+  const h = v.history || [], spark = key => h.length > 2 ? `<div style="margin-top:8px">${svgSpark(h.map(x => x[key] ?? 0), 'var(--link)', 200, 28)}</div>` : '';
+  const n = v.ncm;
+  $('srvPanel').innerHTML = `<div style="display:flex;align-items:baseline;gap:10px;margin:0 0 10px"><h3 style="font-size:1rem">NCM server</h3><span class="muted" style="font-size:.84rem">The machine NCM runs on${h.length > 2 ? `, last ${fmtDur(h.length * v.interval)}` : ''}</span></div>
+    ${v.issues.length ? v.issues.map(i => `<div class="vw-note" style="border-radius:var(--r);margin-bottom:10px;${i.level === 'critical' ? 'background:var(--fault-soft);color:var(--fault)' : ''}">${esc(i.msg)}</div>`).join('') : ''}
+    <div class="srv">
+      ${card('CPU', v.cpu.percent != null ? Math.round(v.cpu.percent) + '%' : '—', `${v.cpu.cores || '?'} cores${v.cpu.load ? ` · load ${v.cpu.load.join(' ')}` : ''}`, v.cpu.percent, v.levels.cpu, spark('cpu'))}
+      ${card('Memory', v.memory.percent != null ? Math.round(v.memory.percent) + '%' : '—', `${fmtBytes(v.memory.used)} of ${fmtBytes(v.memory.total)}${v.memory.swap_total ? ` · swap ${fmtBytes(v.memory.swap_used)}` : ''}`, v.memory.percent, v.levels.memory, spark('memory'))}
+      ${card('Storage', disk.percent != null ? Math.round(disk.percent) + '%' : '—', disk.total ? `${fmtBytes(disk.free)} free of ${fmtBytes(disk.total)}` : '', disk.percent, v.levels.disk,
+        `<div class="srv-kv">${v.disks.map(d => `<span>${esc(d.holds.join(', '))}</span><b ${d.path ? `title="${esc(d.path)}"` : ''}>${Math.round(d.percent)}% used</b>`).join('')}</div>`)}
+      <div class="srv-c"><div class="l"><span>NCM itself</span></div><div class="srv-kv" style="margin-top:10px">
+        <span>Backups on disk</span><b>${fmtBytes(n.backups_bytes)}${n.backup_files != null ? ` <span class="muted" style="font-weight:400">(${n.backup_files.toLocaleString()} files)</span>` : ''}</b>
+        <span>Database</span><b>${fmtBytes(n.db_bytes)}</b><span>NCM memory</span><b>${fmtBytes(n.process_rss)}</b>
+        <span>NCM running for</span><b>${fmtDur(n.running_for)}</b><span>Server up for</span><b>${fmtDur(v.uptime)}</b><span>Python</span><b>${esc(n.python)}</b></div></div>
+    </div>`;
+}
+
 // ───────────── port copy / move / swap ─────────────
 const PORT_VENDORS = new Set(['cisco', 'cisco_nxos', 'arista', 'ruijie', 'dell_os10', 'huawei', 'h3c', 'juniper', 'aruba_cx', 'hp_procurve']);
 const PT_OPS = { move: ['Move', 'From port', 'To port', 'The cable moves: the new port gets the configuration, the old port is cleared.'],
@@ -3894,7 +4074,7 @@ async function vlFindPath(btn) {
       r.links.forEach(l => { vlDevSel(l.a).tagged.add(vlPortName(l.a, l.a_port)); vlDevSel(l.b).tagged.add(vlPortName(l.b, l.b_port)); });
       r.devices.forEach(id => vlDevSel(id));
       const gaps = r.mpls_gaps || [];
-      toast(`Path: ${r.devices.length} devices, ${r.links.length} L2 links${r.unreachable.length ? `, ${r.unreachable.length} not reachable over known links` : ''}${gaps.length ? `. The path crosses a routed/MPLS core between ${gaps.map(g => g.from_name + ' and ' + g.to_name).join(', ')}: the VLAN is set up on both sides; joining them needs an L2VPN on the PEs (NCM 2.7)` : ''}`, r.unreachable.length || gaps.length ? 'info' : 'ok');
+      toast(`Path: ${r.devices.length} devices, ${r.links.length} L2 links${r.unreachable.length ? `, ${r.unreachable.length} not reachable over known links` : ''}${gaps.length ? `. The path crosses a routed/MPLS core between ${gaps.map(g => g.from_name + ' and ' + g.to_name).join(', ')}: the VLAN is set up on both sides; joining them needs an L2VPN on the PEs (planned for a later NCM release)` : ''}`, r.unreachable.length || gaps.length ? 'info' : 'ok');
       renderVlProv();
     } catch (e) { toast(e.message, 'err'); }
   });
@@ -3989,6 +4169,10 @@ function renderRoadmap() {
     ['Scheduled reports','Weekly backup and change reports as PDF or CSV, by email.'],
     ['Change alerts','Slack, Teams, WhatsApp or webhook messages when a config changes or a backup fails.'],
     ['Google sign-in','Sign in to NCM with Google accounts, restricted to your domain.'],
+    ['MPLS L2VPN','VPWS, VPLS and EVPN services between PE routers, with the same preview, push and rollback as VLANs.'],
+    ['Device password rotation','Create the new login on every device, test it, then remove the old user.'],
+    ['Auto-discovery','Add devices by scanning a subnet or importing them from Zabbix.'],
+    ['YAML vendor templates','Add a vendor or change its commands without changing NCM code; VXLAN-EVPN fabrics.'],
   ];
   $('roadmap').innerHTML = items.map(([h, p]) => `<div class="road-item"><h4>${esc(h)}</h4><p>${esc(p)}</p></div>`).join('');
 }

@@ -564,7 +564,7 @@ def plan(db, data: dict) -> dict:
                 chk("error", f"{pn}: port not found in the latest backup", host); continue
             if p["mode"] in ("routed",):
                 if (st.get("net") or {}).get("mpls", {}).get("role"):
-                    chk("error", f"{p['name']}: routed MPLS core link. A VLAN cannot be trunked across MPLS; it needs an L2VPN service (VPWS/VPLS/EVPN) on the PE routers, planned for NCM 2.7", host)
+                    chk("error", f"{p['name']}: routed MPLS core link. A VLAN cannot be trunked across MPLS; it needs an L2VPN service (VPWS/VPLS/EVPN) on the PE routers, planned for a later NCM release", host)
                 else:
                     chk("error", f"{p['name']}: routed port, cannot carry a VLAN", host)
                 continue
