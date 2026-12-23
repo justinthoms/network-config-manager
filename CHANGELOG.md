@@ -1,5 +1,23 @@
 # Changelog
 
+## 2.8.0 (December 2026)
+
+**Added**
+- **Inventory** page (new menu item): model, software version, **serial number** and uptime of every device, read during health checks.
+  - *Software by model*: every version in use per model; the newest is highlighted, devices on an older version are counted and flagged. Click a version to list its devices.
+  - Filter, "older software only", and **Export CSV**.
+  - Serial numbers from `show version` / `show inventory` / `display esn` / `show chassis hardware` and the vendors' system commands. Huawei health checks now also run `display esn`, Juniper `show chassis hardware`.
+- **Find MAC / IP** (Inventory → Find MAC / IP): enter a MAC (any format, or just its last digits) or an IP.
+  - NCM reads the MAC address table and ARP table of each device in the same SSH session as the health check (or **Read all tables now**), for 20 vendors.
+  - The answer is the switch and access port where the device is plugged in, with VLAN, IP, site, and since when it has been on that port. Uplinks (LLDP neighbour, aggregate, or more than 20 MACs behind the port) are listed below it.
+  - Reading tables with health checks can be turned off (Health settings permission).
+- **NCM server health** (top of the Health page, Admin and Super Admin): CPU (5-minute average), memory, storage of the backup and database disks, backup folder and database size, NCM's own memory, uptime, and a 24-hour history.
+  - Warning at 80 % disk / 85 % memory or CPU, critical at 90 % / 95 %. Admins get a message at sign-in when the NCM disk is filling up.
+- New tables `net_entries` (migration 0005). New dependency `psutil` (installed by the in-app upgrade; NCM falls back to /proc without it).
+
+**Changed**
+- Roadmap: MPLS L2VPN, device password rotation, auto-discovery and YAML vendor templates are on the in-app roadmap.
+
 ## 2.7.1 (December 2026)
 
 **Added**

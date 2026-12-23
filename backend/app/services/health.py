@@ -38,6 +38,7 @@ STATUS_RANK = {"ok": 0, "warning": 1, "critical": 2, "failed": 3}
 DEFAULT_COMMANDS = {
     "huawei": [
         "display version",
+        "display esn",
         "display cpu-usage",
         "display memory-usage",
         "display device",
@@ -50,6 +51,7 @@ DEFAULT_COMMANDS = {
     ],
     "juniper": [
         "show version",
+        "show chassis hardware",
         "show chassis routing-engine",
         "show chassis alarms",
         "show system alarms",
@@ -267,6 +269,10 @@ def _role(cmd: str) -> set[str]:
         roles |= {"version", "uptime"}
     if re.search(r"\bfans\b|environmentals|\bchassis\b|system health|power-supply", c):
         roles.add("env")
+    if re.search(r"\besn\b|elabel|inventory|chassis hardware|manuinfo|system status|^show system$|routerboard|system info\b|\bversion\b", c):
+        roles.add("serial")
+    if "chassis hardware" in c or "esn" in c.split():
+        roles -= {"env", "interfaces"}
     if re.search(r"\bports?\b(?![-])", c) and not re.search(r"vlan|security|channel", c):
         roles.add("interfaces")
     return roles
@@ -345,6 +351,29 @@ def _memory(vendor, text):
     return None if v is None or v < 0 or v > 100 else int(round(v))
 
 
+_SERIAL = [
+    r"System [Ss]erial [Nn]umber\s*:\s*(\S+)",           # Cisco Catalyst / NX-OS
+    r"Processor [Bb]oard ID\s+(\S+)",                     # Cisco IOS
+    r"^\s*Serial[ -][Nn]umber\s*:\s*(\S+)",               # Arista, Aruba CX, ProCurve, Ruijie
+    r"^Serial-Number:\s*(\S+)",                           # FortiGate
+    r"^\s*serial-number:\s*(\S+)",                        # MikroTik
+    r"^serial:\s*(\S+)",                                  # Palo Alto
+    r"ESN of (?:slot \d+|master|device|chassis)\s*:\s*(\S+)",  # Huawei display esn
+    r"^\s*Equipment serial number\s*:\s*(\S+)",
+    r"^Chassis\s{2,}(?:REV \S+\s+\S+\s+)?([A-Z0-9]{6,})\s{2,}",  # Junos show chassis hardware
+    r"^\s*DEVICE_SERIAL_NUMBER\s*:\s*(\S+)",              # H3C manuinfo
+    r"Serial No\.?\s*:\s*(\S+)",
+]
+
+
+def _serial(text):
+    for rx in _SERIAL:
+        v = _str(rx, text)
+        if v and v.lower() not in ("n/a", "none", "unknown", "-"):
+            return v.strip(",")
+    return None
+
+
 def _facts(vendor, text, facts):
     facts.setdefault("version", _str(r"VRP \(R\) software,\s*Version\s+([^\n]+)", text)
                      or _str(r"^Junos:\s*(\S+)", text) or _str(r"JUNOS [^\n]*?\[([^\]]+)\]", text)
@@ -371,6 +400,7 @@ def _facts(vendor, text, facts):
                      or _str(r"^\s*Uptime\s+([^\n]+)", text) or _str(r"^\s*uptime:\s*([^\n]+)", text)
                      or _str(r"Up ?Time\s*:\s*([^\n|]+)", text) or _str(r"System Up ?Time\s*:\s*([^\n]+)", text)
                      or _str(r"\bup\s+(\d+\s+(?:days?|hours?|mins?)[^\n]*)", text))
+    facts.setdefault("serial", _serial(text))
     for k in [k for k, v in facts.items() if v is None]:
         facts.pop(k)
 
@@ -587,6 +617,10 @@ def analyse(vendor: str, results: list[dict], window_hours: int = 24, now: datet
         text, roles = r["output"], _role(r["command"])
         if "version" in roles or "uptime" in roles:
             _facts(vendor, text, facts)
+        if "serial" in roles and not facts.get("serial"):
+            sn = _serial(text)
+            if sn:
+                facts["serial"] = sn
         if "cpu" in roles and cpu is None:
             cpu = _cpu(vendor, text)
         if "memory" in roles and mem is None:
@@ -709,7 +743,17 @@ def run_check(db, device, user: str | None = None, trigger: str = "manual"):
                 refused.append({"command": c, "output": "", "ok": False, "error": f"not allowed: {exc}"})
         if not cmds:
             raise RuntimeError("None of the health commands is on the allowed command list")
-        res = run_show_commands(device, cmds)
+        from app.services import nettables
+        tcmds = [c for c in nettables.commands_for(vendor) if c] if nettables.enabled(db) else []
+        tcmds = [c for c in tcmds if c not in cmds]
+        res = run_show_commands(device, cmds + tcmds, max_chars_for={c: 3_000_000 for c in tcmds})
+        if tcmds:
+            tres = [r for r in res["results"] if r["command"] in tcmds]
+            res["results"] = [r for r in res["results"] if r["command"] not in tcmds]
+            try:
+                nettables.absorb(db, device, tres)
+            except Exception as exc:                       # tables are a bonus: never fail the health check
+                logger.info("MAC/ARP tables of %s: %s", device.hostname, exc)
         results = res["results"] + refused
         a = analyse(vendor, results, window)
         if not any(r["ok"] for r in results):
