@@ -922,6 +922,7 @@ pre.code .mask{background:var(--fault-soft);color:var(--fault);border-radius:4px
           <button data-page="profile"><svg class="ico"><use href="#i-users"/></svg>My profile</button>
           <button data-page="users" data-permission="users.view"><svg class="ico"><use href="#i-users"/></svg>Users</button>
           <button data-page="audit" data-permission="audit.view"><svg class="ico"><use href="#i-audit"/></svg>Audit log</button>
+          <button data-page="apikeys" data-permission="api.manage"><svg class="ico"><use href="#i-key"/></svg>API keys</button>
           <button data-page="security" data-permission="security.view"><svg class="ico"><use href="#i-shield"/></svg>Security</button>
           <button data-page="updates" data-permission="system.view"><svg class="ico"><use href="#i-up"/></svg>Updates<span class="count hidden" id="navUpdate" style="margin-left:auto">1</span></button>
           <button data-page="roadmap"><svg class="ico"><use href="#i-map"/></svg>Roadmap</button>
@@ -1110,6 +1111,14 @@ pre.code .mask{background:var(--fault-soft);color:var(--fault);border-radius:4px
         <div class="page-head"><div><h1>Audit log</h1><p>Sign-ins, changes and operations recorded by NCM.</p></div>
           <div class="toolbar"><select class="input" id="auditAction" style="width:220px" onchange="loadAudit()"><option value="">All actions</option></select></div></div>
         <div class="panel"><div class="table-wrap"><table class="t"><thead><tr><th>Time</th><th>User</th><th>Action</th><th>Resource</th><th>Status</th><th>Details</th><th>Source</th></tr></thead><tbody id="auditTable"></tbody></table></div></div>
+      </section>
+
+      <!-- API KEYS -->
+      <section id="page-apikeys" class="page">
+        <div class="page-head"><div><h1>API keys</h1><p>Let other applications (a NOC dashboard, Zabbix, scripts) read NCM: find a device, read its configuration, health and inventory. Every key is read-only; it cannot change NCM or any device.</p></div>
+          <div class="toolbar"><button class="btn btn-primary" onclick="openApiKeyModal()"><svg class="ico"><use href="#i-plus"/></svg>Create API key</button></div></div>
+        <div class="panel"><div class="table-wrap" id="akTable"></div></div>
+        <div class="panel"><div class="panel-head"><h3>How to use the API</h3></div><div class="panel-body" id="akDocs"></div></div>
       </section>
 
       <!-- SECURITY -->
@@ -1333,6 +1342,10 @@ pre.code .mask{background:var(--fault-soft);color:var(--fault);border-radius:4px
   <div class="modal-head"><h3 id="ptTitle">Port configuration</h3><button class="btn btn-ghost btn-sm btn-icon" onclick="if(!S.ptBusy)closeModal('portModal')" aria-label="Close">✕</button></div>
   <div class="modal-body" id="ptBody"></div></div></div>
 
+<div id="akModal" class="modal hidden" onclick="if(event.target===this)closeModal('akModal')"><div class="modal-box" style="width:min(680px,100%)">
+  <div class="modal-head"><h3 id="akTitle">Create API key</h3><button class="btn btn-ghost btn-sm btn-icon" onclick="closeModal('akModal')" aria-label="Close">✕</button></div>
+  <div class="modal-body" id="akBody"></div></div></div>
+
 <div id="csvModal" class="modal hidden" onclick="if(event.target===this)closeModal('csvModal')"><div class="modal-box">
   <div class="modal-head"><h3>CSV import</h3><button class="btn btn-ghost btn-sm btn-icon" onclick="closeModal('csvModal')" aria-label="Close">✕</button></div>
   <div class="modal-body" id="csvResult"></div></div></div>
@@ -1553,9 +1566,9 @@ $('loginForm').onsubmit = e => { e.preventDefault(); login(); };
 
 // ───────────── navigation ─────────────
 const TITLES = { dashboard:'Overview', devices:'Devices', backups:'Backups', diff:'Config changes', search:'Config search', files:'File browser',
-  schedules:'Schedules', health:'Device health', cloud:'Cloud backup', ai:'AI review', profile:'My profile', users:'Users', audit:'Audit log', security:'Security', updates:'Updates', roadmap:'Roadmap', vlans:'VLANs', inventory:'Inventory' };
+  schedules:'Schedules', health:'Device health', cloud:'Cloud backup', ai:'AI review', profile:'My profile', users:'Users', audit:'Audit log', security:'Security', updates:'Updates', roadmap:'Roadmap', vlans:'VLANs', inventory:'Inventory', apikeys:'API keys' };
 const PAGE_PERM = { devices:'devices.view', backups:'backups.view', search:'backups.view', diff:'backups.diff', files:'files.view',
-  schedules:'schedules.view', health:'health.view', cloud:'cloud.view', ai:'ai.view', users:'users.view', audit:'audit.view', security:'security.view', updates:'system.view', vlans:'vlan.view', inventory:'devices.view' };
+  schedules:'schedules.view', health:'health.view', cloud:'cloud.view', ai:'ai.view', users:'users.view', audit:'audit.view', security:'security.view', updates:'system.view', vlans:'vlan.view', inventory:'devices.view', apikeys:'api.manage' };
 document.querySelectorAll('#nav button[data-page], #userMenu button[data-page]').forEach(b => b.onclick = () => { $('userMenu').classList.add('hidden'); showPage(b.dataset.page); });
 function toggleUserMenu(e) { e.stopPropagation(); $('userMenu').classList.toggle('hidden'); }
 document.addEventListener('click', e => { if (!e.target.closest('.umenu')) $('userMenu').classList.add('hidden'); });
@@ -1586,6 +1599,7 @@ function refreshCurrent(fromNav) {
   if (n === 'cloud') loadCloud();
   if (n === 'health') { loadHealth(); loadServer(); }
   if (n === 'inventory') loadInventory();
+  if (n === 'apikeys') loadApiKeys();
   if (n === 'users') loadUsers();
   if (n === 'audit') loadAudit();
   if (n === 'security') loadSecurity();
@@ -1715,6 +1729,79 @@ async function backupAll(btn) {
   } catch (e) { if (e.message !== 'Unauthorized') toast(e.message, 'err'); }
   finally { btn.disabled = false; btn.innerHTML = html; loadSummary(); }
 }
+// ───────────── API keys (read-only API) ─────────────
+const AK_STATE = { active:['Active', 'ok'], revoked:['Revoked', 'plain'], expired:['Expired', 'warn'] };
+async function loadApiKeys() {
+  try { S.ak = await apiJSON('/api/api-keys'); renderApiKeys(); }
+  catch (e) { $('akTable').innerHTML = `<p class="msg error" style="padding:16px">${esc(e.message)}</p>`; }
+}
+function renderApiKeys() {
+  const a = S.ak;
+  $('akTable').innerHTML = a.keys.length ? `<table class="t"><thead><tr><th>Name</th><th>Key</th><th>Can read</th><th>Allowed from</th><th>Created</th><th>Last used</th><th>Expires</th><th></th></tr></thead><tbody>
+    ${a.keys.map(k => `<tr style="${k.state !== 'active' ? 'opacity:.6' : ''}"><td><b>${esc(k.name)}</b><div><span class="pill ${AK_STATE[k.state][1]}" style="font-size:.7rem">${AK_STATE[k.state][0]}</span></div></td>
+      <td class="mono-sm">${esc(k.prefix)}…</td>
+      <td>${k.scopes.map(x => `<span class="pill plain" style="font-size:.72rem;margin:1px">${esc(x)}</span>`).join('')}${k.secrets ? `<div><span class="pill bad" style="font-size:.72rem" title="Configurations include passwords and keys">with secrets</span></div>` : ''}</td>
+      <td style="font-size:.84rem">${k.allowed_ips.length ? k.allowed_ips.map(esc).join('<br>') : '<span class="muted">anywhere</span>'}</td>
+      <td style="font-size:.84rem">${esc(ago(k.created_at))}<div class="sub">${esc(k.created_by || '')}</div></td>
+      <td style="font-size:.84rem">${k.last_used_at ? `${esc(ago(k.last_used_at))}<div class="sub">${esc(k.last_used_ip || '')} · ${k.use_count.toLocaleString()} calls</div>` : '<span class="muted">never</span>'}</td>
+      <td style="font-size:.84rem">${k.revoked_at ? `revoked ${esc(ago(k.revoked_at))}<div class="sub">${esc(k.revoked_by || '')}</div>` : k.expires_at ? esc(new Date(k.expires_at + (k.expires_at.endsWith('Z') ? '' : 'Z')).toLocaleDateString()) : 'never'}</td>
+      <td class="right">${k.state === 'active' && (!k.secrets || a.can_secrets) ? `<button class="btn btn-sm btn-danger" onclick="revokeApiKey(${k.id}, '${jsq(k.name)}')">Revoke</button>` : ''}</td></tr>`).join('')}</tbody></table>`
+    : '<div class="panel-body"><div class="lx-empty">No API keys yet. Create one for each application that should read NCM.</div></div>';
+  const base = location.origin;
+  const ex = (p, c) => `<div style="margin-top:12px"><div style="font-size:.86rem;margin-bottom:4px">${c}</div><div class="codebox">curl -H "Authorization: Bearer ncm_…" ${esc(base)}${esc(p)}</div></div>`;
+  $('akDocs').innerHTML = `<p class="muted" style="margin:0">Send the key in <span class="mono-sm">Authorization: Bearer ncm_…</span> or <span class="mono-sm">X-API-Key: ncm_…</span>. Every route is GET and answers JSON (configurations also as plain text). At most ${a.rate_per_min} calls a minute per key. A device can be named by its ID or its hostname.</p>
+    <div class="table-wrap" style="margin-top:12px"><table class="t"><thead><tr><th>Route</th><th>Scope</th><th>Returns</th></tr></thead><tbody>
+      ${[['/api/v1/devices?q=core&site=KOCHI', 'devices', 'Devices whose hostname, IP or model contains q'], ['/api/v1/devices/{id or hostname}', 'devices', 'One device and its last backup'],
+         ['/api/v1/devices/{ref}/config', 'configs', 'Latest configuration (text; ?format=json for JSON)'], ['/api/v1/devices/{ref}/backups', 'configs', 'Backups of the device'],
+         ['/api/v1/backups/{id}/config', 'configs', 'An older configuration'], ['/api/v1/devices/{ref}/changes', 'configs', 'Lines added and removed per backup'],
+         ['/api/v1/diff?a={backup}&b={backup}', 'configs', 'Unified diff of two backups'], ['/api/v1/search?q=vlan 300', 'configs', 'Text search in every latest configuration'],
+         ['/api/v1/health', 'health', 'Health of every device'], ['/api/v1/devices/{ref}/health', 'health', 'Latest health check of one device'],
+         ['/api/v1/inventory', 'inventory', 'Model, software, serial per device'], ['/api/v1/find?q={mac or ip}', 'inventory', 'Switch and port where a MAC or IP is connected']]
+        .map(([r, sc, d]) => `<tr><td class="mono-sm">${esc(r)}</td><td><span class="pill plain" style="font-size:.72rem">${sc}</span></td><td style="font-size:.86rem">${esc(d)}</td></tr>`).join('')}</tbody></table></div>
+    ${ex('/api/v1/devices?q=core', 'Find a switch by name:')}${ex('/api/v1/devices/KCH-CORE-01/config', 'Read its configuration:')}${ex('/api/v1/find?q=a4bb.6dc0.1122', 'Where is this MAC connected?')}
+    <p class="muted" style="font-size:.84rem;margin-top:12px">Passwords and keys in configurations are hidden unless a Super Admin made the key with <b>Include secrets</b>. Every configuration read is in the audit log as <span class="mono-sm">API_CONFIG_READ</span>. Behind a reverse proxy, the allowed-IP check uses the address the proxy forwards.</p>`;
+}
+function openApiKeyModal() {
+  const a = S.ak;
+  $('akTitle').textContent = 'Create API key';
+  $('akBody').innerHTML = `
+    <label class="f">Name <span class="muted" style="font-weight:400">(the application that will use it)</span><input class="input" id="ak_name" placeholder="zabbix-noc" maxlength="100"></label>
+    <div class="h4" style="margin-top:14px;font-size:.72rem;font-weight:700;color:var(--muted);letter-spacing:.08em;text-transform:uppercase">It can read</div>
+    ${Object.entries(a.scopes).map(([k, d]) => `<label class="check" style="margin-top:6px"><input type="checkbox" class="ak_scope" value="${k}" ${k === 'devices' ? 'checked' : ''}><span><b>${esc(k)}</b> <span class="muted">${esc(d)}</span></span></label>`).join('')}
+    ${a.can_secrets ? `<label class="check" style="margin-top:12px"><input type="checkbox" id="ak_secrets"><span><b>Include secrets</b> <span class="muted">Configurations with passwords, keys and SNMP communities, unmasked. Only when the application really needs them.</span></span></label>` : ''}
+    <div class="form-grid" style="margin-top:14px">
+      <label class="f">Allowed from <span class="muted" style="font-weight:400">(IPs or networks, comma-separated; empty = anywhere)</span><input class="input mono" id="ak_ips" placeholder="10.10.5.20, 10.20.0.0/24"></label>
+      <label class="f">Expires<select class="input" id="ak_exp"><option value="30">in 30 days</option><option value="90">in 90 days</option><option value="365" selected>in 1 year</option><option value="">never</option></select></label>
+    </div>
+    <p id="ak_msg" class="msg"></p>
+    <div class="form-actions"><button class="btn" onclick="closeModal('akModal')">Cancel</button><button class="btn btn-primary" onclick="createApiKey(this)">Create key</button></div>`;
+  openModal('akModal'); setTimeout(() => $('ak_name').focus(), 50);
+}
+async function createApiKey(btn) {
+  const scopes = [...document.querySelectorAll('.ak_scope:checked')].map(x => x.value);
+  const body = { name: $('ak_name').value.trim(), scopes, secrets: !!$('ak_secrets')?.checked, allowed_ips: $('ak_ips').value.trim() || null,
+                 expires_days: $('ak_exp').value ? +$('ak_exp').value : null };
+  if (body.name.length < 2) { $('ak_msg').textContent = 'Give the key a name.'; return; }
+  if (!scopes.length) { $('ak_msg').textContent = 'Choose at least one thing it can read.'; return; }
+  if (body.secrets && !scopes.includes('configs')) { $('ak_msg').textContent = 'Include secrets needs configs.'; return; }
+  await busy(btn, async () => {
+    try {
+      const k = await apiJSON('/api/api-keys', { method:'POST', body: JSON.stringify(body) });
+      $('akTitle').textContent = 'API key created';
+      $('akBody').innerHTML = `<p style="margin:0">Copy the key now. <b>NCM shows it only once</b>; if it is lost, revoke it and create a new one.</p>
+        <div style="display:flex;gap:8px;margin-top:12px"><input class="input mono" id="ak_new" readonly value="${esc(k.key)}" onclick="this.select()"><button class="btn btn-primary" onclick="navigator.clipboard.writeText($('ak_new').value).then(() => toast('Key copied'))">Copy</button></div>
+        <div class="codebox" style="margin-top:12px">curl -H "Authorization: Bearer ${esc(k.key)}" ${esc(location.origin)}/api/v1/devices</div>
+        <div class="form-actions"><button class="btn btn-primary" onclick="closeModal('akModal')">Done</button></div>`;
+      loadApiKeys();
+    } catch (e) { $('ak_msg').textContent = e.message; }
+  });
+}
+async function revokeApiKey(id, name) {
+  if (!confirm(`Revoke the API key "${name}"? Applications using it stop working at once.`)) return;
+  try { await apiJSON('/api/api-keys/' + id, { method:'DELETE' }); toast('API key revoked'); loadApiKeys(); }
+  catch (e) { toast(e.message, 'err'); }
+}
+
 // ───────────── inventory ─────────────
 const fmtBytes = b => b == null ? '—' : b < 1024 ? b + ' B' : b < 1048576 ? (b / 1024).toFixed(0) + ' KB' : b < 1073741824 ? (b / 1048576).toFixed(b < 10485760 ? 1 : 0) + ' MB' : (b / 1073741824).toFixed(b < 10737418240 ? 1 : 0) + ' GB';
 const fmtDur = s => { if (s == null) return '—'; const d = Math.floor(s / 86400), h = Math.floor(s % 86400 / 3600), m = Math.floor(s % 3600 / 60); return d ? `${d}d ${h}h` : h ? `${h}h ${m}m` : `${m}m`; };

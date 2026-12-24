@@ -1,6 +1,6 @@
 # Network Config Manager (NCM)
 
-[![Version](https://img.shields.io/badge/version-2.8.0-1f4fd8)](CHANGELOG.md)
+[![Version](https://img.shields.io/badge/version-2.9.0-1f4fd8)](CHANGELOG.md)
 [![Python](https://img.shields.io/badge/python-3.10%2B-3776ab)](#quick-start)
 [![Vendors](https://img.shields.io/badge/vendors-20-555)](#supported-vendors)
 [![License: MIT](https://img.shields.io/badge/license-MIT-green)](#license)
@@ -29,6 +29,7 @@ Built for NOC and network operations teams who want a simple, private alternativ
 - 📋 **Inventory**: model, software version, serial number and uptime of every device, software versions per model with older ones flagged, CSV export.
 - 📍 **Find a MAC or IP**: NCM reads MAC and ARP tables and shows the switch and access port where a device is plugged in, its VLAN and IP, and since when.
 - 🖥 **NCM server health**: CPU, memory and storage of the server NCM runs on, NCM's own disk use, and a warning before the disk fills up.
+- 🔌 **Read-only API** for other applications (NOC dashboards, Zabbix, scripts): find a device by name, read its configuration, changes, health and inventory, or find a MAC/IP. API keys are created by Admins, scoped, optionally limited to IPs, and can never change anything.
 - 📥 CSV import/export, installable as a web app.
 
 ## Looks
@@ -40,6 +41,18 @@ Every user can pick how NCM looks in **My profile → Appearance**. The look cha
 | <img src="docs/screenshots/looks/noc.png" alt="NOC Night look: sidebar, KPI cards, backups per day, live events and a site health grid"> | <img src="docs/screenshots/looks/paper.png" alt="Paper Ops look: morning summary, change timeline and devices by vendor"> |
 | **Topology** | **Bento** |
 | <img src="docs/screenshots/looks/topology.png" alt="Topology look: network map from LLDP links with device details beside it"> | <img src="docs/screenshots/looks/bento.png" alt="Bento look: health ring, changed today, failing backups, change heatmap and vendor tiles"> |
+
+## Read-only API
+
+Admins create keys in **User menu → API keys**. Every key is read-only.
+
+```
+curl -H "Authorization: Bearer ncm_…" https://ncm.example.com/api/v1/devices?q=core
+curl -H "Authorization: Bearer ncm_…" https://ncm.example.com/api/v1/devices/KCH-CORE-01/config
+curl -H "Authorization: Bearer ncm_…" "https://ncm.example.com/api/v1/find?q=a4bb.6dc0.1122"
+```
+
+Routes: `/api/v1/devices`, `/devices/{id or hostname}`, `/devices/{ref}/config`, `/devices/{ref}/backups`, `/devices/{ref}/changes`, `/backups/{id}/config`, `/diff`, `/search`, `/health`, `/devices/{ref}/health`, `/inventory`, `/find`. Passwords and keys in configurations are hidden unless a Super Admin made the key with *Include secrets*.
 
 ## Supported vendors
 

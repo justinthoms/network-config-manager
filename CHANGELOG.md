@@ -1,5 +1,22 @@
 # Changelog
 
+## 2.9.0 (December 2026)
+
+**Added**
+- **Read-only API** at `/api/v1` for other applications (NOC dashboards, Zabbix, scripts), with API keys.
+  - Find devices by hostname, IP, model, site or vendor; one device by ID or hostname.
+  - Latest configuration (plain text or JSON), older backups, change timeline, diff of two backups, text search across all latest configurations.
+  - Health of every device or one; inventory; where a MAC or IP is connected.
+  - **Every route is GET.** A key is not accepted by the rest of NCM's API, and other methods answer 405, so a key can never change NCM or a device.
+- **User menu → API keys** (Admin and Super Admin, new permission `api.manage`):
+  - Name, scopes (`devices`, `configs`, `health`, `inventory`), optional IP / network allow-list, expiry (30 days to never).
+  - The key (`ncm_…`) is shown once and stored only as a SHA-256 hash. Revoke at any time.
+  - Passwords, keys and SNMP communities in configurations are masked. Only a Super Admin can make a key with **Include secrets**, and only a Super Admin can revoke one.
+  - Last used, from which IP, and how many calls, per key. 120 calls a minute per key.
+  - Audit log: `API_KEY_CREATE`, `API_KEY_REVOKE`, and `API_CONFIG_READ` for every configuration read through the API.
+  - The page lists every route with curl examples for this server.
+- New table `api_keys` (migration 0006).
+
 ## 2.8.0 (December 2026)
 
 **Added**
