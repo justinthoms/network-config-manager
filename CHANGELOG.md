@@ -1,5 +1,16 @@
 # Changelog
 
+## 2.9.1 (December 2026)
+
+**Fixed**
+- **Find MAC / IP** did not use the LLDP/CDP links, so a trunk to another switch with few MACs behind it was shown as an access port and could be given as the answer. It is now shown as an uplink with the neighbour's name.
+- **Port move, copy and swap** did not show the LLDP/CDP neighbour of the two ports, nor warn that the target port is connected to another switch right now. Both work now.
+- `python3 -m app.reset_2fa` says when it cannot find the database instead of failing with an error (relative `DATABASE_URL`).
+
+**Changed**
+- `run-local.sh` makes `backend/.env` ready to use on the first run: its own encryption key, signing key, first admin password (printed once) and full paths. An existing `.env` is never touched.
+- README and screenshots updated for 2.9: new menu, installation as a service, HTTPS, all settings, API, two-step sign-in.
+
 ## 2.9.0 (December 2026)
 
 **Added**

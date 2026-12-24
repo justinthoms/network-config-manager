@@ -123,3 +123,34 @@ def test_health_check_reads_tables_in_same_session(client, super_admin, three, d
     assert json.loads(row.summary)["facts"]["serial"] == "FOC9999"
     e = db.query(NetEntry).filter(NetEntry.device_id == three["INV-ACC"]).all()
     assert {(x.kind, x.port) for x in e} == {("mac", "Gi1/0/9"), ("arp", "Vlan20")}
+
+
+def test_lldp_links_mark_uplinks_and_warn_before_a_port_change(client, super_admin, three, db):
+    from app.services import portops, settings_store as store, vlanops
+    core, acc = three["INV-CORE"], three["INV-ACC"]
+    # one MAC on each port: only LLDP tells the trunk from the access port. INV-ACC < INV-CORE by name, so use the core as the edge
+    store.set_json(db, vlanops.K_LINKS, {"at": None, "links": [{"a": acc, "a_name": "INV-ACC", "a_port": "Gi1/0/48",
+                                                               "b": core, "b_name": "INV-CORE", "b_port": "Gi1/0/2"}]})
+    try:
+        nettables.store_tables(db, acc, [{"mac": "a4bb6dc0beef", "vlan": "10", "port": "GigabitEthernet1/0/48"}], [])
+        nettables.store_tables(db, core, [{"mac": "a4bb6dc0beef", "vlan": "10", "port": "GigabitEthernet1/0/7"}], [])
+        x = client.get("/api/inventory/find", params={"q": "a4bb6dc0beef"}, headers=super_admin).json()["results"][0]
+        assert (x["best"]["hostname"], x["best"]["port"]) == ("INV-CORE", "GigabitEthernet1/0/7")
+        up = next(l for l in x["locations"] if l["hostname"] == "INV-ACC")
+        assert up["uplink"] and up["why"] == "LLDP neighbour INV-CORE"
+
+        from pathlib import Path
+        from app.core.config import settings
+        from app.models.backup import Backup
+        root = Path(settings.backup_root)
+        root.mkdir(parents=True, exist_ok=True)
+        f = root / "inv-core-lldp.conf"
+        f.write_text("interface GigabitEthernet1/0/1\n description A\n!\ninterface GigabitEthernet1/0/2\n description trunk\n!\n")
+        db.add(Backup(device_id=core, status="SUCCESS", file_path=str(f)))
+        db.commit()
+        ports = {p["name"]: p["neighbor"] for p in client.get(f"/api/ports/device/{core}", headers=super_admin).json()["ports"]}
+        assert ports["GigabitEthernet1/0/2"] == "INV-ACC Gi1/0/48" and ports["GigabitEthernet1/0/1"] is None
+        p = portops.plan(db, core, "copy", "Gi1/0/1", "Gi1/0/2")
+        assert any("connected to INV-ACC" in c["msg"] for c in p["checks"])
+    finally:
+        store.set(db, vlanops.K_LINKS, None)

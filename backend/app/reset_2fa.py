@@ -12,7 +12,16 @@ def main(argv) -> int:
     if len(argv) != 1:
         print("Usage: python3 -m app.reset_2fa <username>")
         return 2
+    from pathlib import Path
+
     import app.models  # noqa: F401
+    from app.core.config import settings
+    if settings.database_url.startswith("sqlite:///"):
+        db_file = Path(settings.database_url.replace("sqlite:///", "", 1)).resolve()
+        if not db_file.is_file() or not db_file.stat().st_size:
+            print(f"No NCM database at {db_file}. DATABASE_URL in backend/.env is a relative path: run this in the "
+                  "folder NCM is started from, with PYTHONPATH=backend if that is not 'backend'.")
+            return 1
     from app.core.database import SessionLocal
     from app.models.user import User
     from app.services import twofactor

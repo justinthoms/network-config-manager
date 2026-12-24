@@ -282,7 +282,7 @@ def search(db, q: str, limit: int = 200) -> dict:
     """Find a MAC (full or part), an IP or the start of an IP. Returns the best location first."""
     from app.models.device import Device
     from app.models.net_entry import NetEntry
-    from app.services.vlanops import neighbor_index
+    from app.services.vlanops import neighbors_by_device
     from app.services.vlanparse import port_key
     kind, val = _query(q)
     if not kind:
@@ -313,7 +313,7 @@ def search(db, q: str, limit: int = 200) -> dict:
                              .filter(NetEntry.kind == "mac", NetEntry.device_id.in_({p[0] for p in pairs}))
                              .group_by(NetEntry.device_id, NetEntry.port)):
             counts[(did, port)] = n
-    nb = neighbor_index(db)
+    nb = neighbors_by_device(db)
     results = []
     for mac in sorted(macs):
         locs = []
