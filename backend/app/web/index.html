@@ -18,7 +18,7 @@
 <script>
   // Apply the last used look before the page paints; the server copy is applied after sign-in.
   (function () { try {
-    var d = document.documentElement, l = localStorage.getItem('ncm_look') || (localStorage.getItem('ncm_theme') === 'dark' ? 'classic-dark' : 'classic-light');
+    var d = document.documentElement, m = localStorage.getItem('ncm_side'); d.dataset.side = m || (innerWidth < 1200 ? 'mini' : 'full'); var l = localStorage.getItem('ncm_look') || (localStorage.getItem('ncm_theme') === 'dark' ? 'classic-dark' : 'classic-light');
     d.dataset.look = l; d.dataset.theme = (l === 'classic-dark' || l === 'noc' || l === 'bento') ? 'dark' : 'light';
   } catch (e) {} })();
 </script>
@@ -107,32 +107,7 @@ html[data-look="paper"] .page-head h1{font-family:Gelasio,Georgia,serif;font-wei
 html[data-look="paper"] .page-head h1 em{color:var(--signal)}
 html[data-look="paper"] .panel-head h3{font-size:.8rem;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);font-weight:650}
 html[data-look="bento"] .appbar{background:var(--paper);border-bottom-color:var(--line)}
-html[data-look="bento"] .tabs{align-items:center;gap:2px}
-html[data-look="bento"] .tabs button{height:36px;border-bottom:0;border-radius:20px;padding:0 9px;font-size:.9rem}
-html[data-look="bento"] .tabs button.active{background:var(--raised);color:var(--text);border:0}
 
-/* sidebar variants: NOC Night and Topology */
-html[data-look="noc"] .appbar,html[data-look="topology"] .appbar{position:fixed;left:0;top:0;bottom:0;width:228px;height:auto;flex-direction:column;align-items:stretch;gap:18px;padding:20px 14px;border-bottom:0;border-right:1px solid var(--line);overflow-y:auto}
-html[data-look="noc"] .appbar{background:var(--ink)}
-html[data-look="noc"] .logo,html[data-look="topology"] .logo{padding:0 8px}
-html[data-look="noc"] .tabs,html[data-look="topology"] .tabs{flex-direction:column;height:auto;overflow:visible;gap:2px}
-html[data-look="noc"] .tabs button,html[data-look="topology"] .tabs button{height:40px;padding:0 12px;border-bottom:0;border-radius:10px;justify-content:flex-start}
-html[data-look="noc"] .tabs button.active,html[data-look="topology"] .tabs button.active{background:var(--signal-soft);color:var(--signal)}
-html[data-look="noc"] .tabs .count,html[data-look="topology"] .tabs .count{margin-left:auto}
-html[data-look="noc"] .appbar-right,html[data-look="topology"] .appbar-right{margin:auto 0 0;flex-wrap:wrap;gap:8px}
-html[data-look="noc"] .gsearch,html[data-look="topology"] .gsearch{display:block;width:100%;order:-1}
-html[data-look="noc"] .gsearch input,html[data-look="topology"] .gsearch input{width:100%}
-html[data-look="noc"] .umenu-pop,html[data-look="topology"] .umenu-pop{top:auto;bottom:44px;left:0;right:auto}
-html[data-look="noc"] #appShell .main,html[data-look="topology"] #appShell .main{margin-left:228px}
-@media (max-width:900px){
-  html[data-look="noc"] .appbar,html[data-look="topology"] .appbar{position:sticky;bottom:auto;width:auto;height:64px;flex-direction:row;align-items:center;padding:0 12px;border-right:0;border-bottom:1px solid var(--line);gap:12px}
-  html[data-look="noc"] .tabs,html[data-look="topology"] .tabs{flex-direction:row;height:100%;overflow-x:auto}
-  html[data-look="noc"] .tabs button,html[data-look="topology"] .tabs button{height:100%;border-radius:0}
-  html[data-look="noc"] .appbar-right,html[data-look="topology"] .appbar-right{margin:0 0 0 auto;flex-wrap:nowrap}
-  html[data-look="noc"] .gsearch,html[data-look="topology"] .gsearch{display:none}
-  html[data-look="noc"] .umenu-pop,html[data-look="topology"] .umenu-pop{top:44px;bottom:auto;right:0;left:auto}
-  html[data-look="noc"] #appShell .main,html[data-look="topology"] #appShell .main{margin-left:0}
-}
 
 /* ── overview layouts ── */
 .lx-kpis{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:14px;margin-bottom:16px}
@@ -333,15 +308,44 @@ label.f{display:flex;flex-direction:column;gap:6px;font-size:.84rem;font-weight:
 
 /* ── shell ── */
 .app{min-height:100vh}
+/* side menu: groups, folds to an icon rail (data-side="mini"), a drawer on small screens */
+:root{--side:236px}
+html[data-side="mini"]{--side:68px}
+.side{position:fixed;left:0;top:0;bottom:0;width:var(--side);background:var(--surface);border-right:1px solid var(--line);z-index:45;display:flex;flex-direction:column;transition:width .16s}
+html[data-look="noc"] .side{background:var(--ink)}
+html[data-look="paper"] .side,html[data-look="bento"] .side{background:var(--paper)}
+.side-top{display:flex;align-items:center;height:64px;padding:0 14px 0 18px;flex:none}
+.side-fold{margin-left:auto;width:30px;height:30px;border-radius:8px;display:grid;place-items:center;color:var(--muted)}
+.side-fold:hover,.nav button:hover{background:var(--raised);color:var(--text)}
+.side-fold .ico{width:17px;height:17px;transition:transform .16s}
+.nav{flex:1;overflow-y:auto;padding:4px 12px 18px;scrollbar-width:thin}
+.nav h2{margin:15px 10px 4px;font-size:.7rem;font-weight:700;letter-spacing:.09em;text-transform:uppercase;color:var(--muted)}
+.nav button{display:flex;align-items:center;gap:11px;width:100%;height:37px;padding:0 10px;border-radius:9px;color:var(--text-2);font-weight:550;font-size:.93rem;text-align:left;position:relative;white-space:nowrap}
+.nav button .ico{width:18px;height:18px;flex:none}
+.nav button.active{background:var(--signal-soft);color:var(--signal);font-weight:650}
+.nav .count{margin-left:auto;font-size:.72rem;font-weight:700;padding:1px 7px;border-radius:10px;background:var(--fault-soft);color:var(--fault)}
+#appShell .appbar,#appShell .main{margin-left:var(--side);transition:margin-left .16s}
+.nav-btn,.side-shade{display:none}
+@media (min-width:901px){
+  html[data-side="mini"] .side-top{flex-direction:column;height:auto;padding:16px 0 4px;gap:8px}
+  html[data-side="mini"] .side-fold{margin:0}
+  html[data-side="mini"] .side-fold .ico{transform:rotate(180deg)}
+  html[data-side="mini"] .side .logo span,html[data-side="mini"] .nav .tx{display:none}
+  html[data-side="mini"] .nav h2{height:1px;margin:9px 8px;background:var(--line);overflow:hidden;color:transparent;font-size:0}
+  html[data-side="mini"] .nav button{justify-content:center;padding:0;height:40px}
+  html[data-side="mini"] .nav .count{position:absolute;top:2px;right:2px;padding:0 5px;font-size:.62rem;background:var(--fault);color:#fff}
+}
+@media (max-width:900px){
+  :root,html[data-side="mini"]{--side:0px}
+  .side{width:min(280px,84vw);transform:translateX(-102%);transition:transform .18s;visibility:hidden}
+  .nav-open .side{transform:none;visibility:visible;box-shadow:var(--shadow-pop)}
+  .nav-open .side-shade{display:block;position:fixed;inset:0;background:rgba(10,16,30,.45);z-index:44}
+  .side-fold{display:none}.nav button{height:44px}
+  .nav-btn{display:grid;place-items:center;width:40px;height:40px;border-radius:9px;color:var(--text)}
+}
 .appbar{height:64px;background:var(--surface);border-bottom:1px solid var(--line);display:flex;align-items:center;gap:26px;padding:0 28px;position:sticky;top:0;z-index:40}
 .logo{display:flex;align-items:center;gap:10px;font-weight:700;font-size:1.12rem;flex:none}
 .logo img{width:30px;height:30px}
-.tabs{display:flex;height:100%;gap:2px;overflow-x:auto;scrollbar-width:none;min-width:0}
-.tabs::-webkit-scrollbar{display:none}
-.tabs button{height:100%;padding:0 12px;color:var(--muted);font-weight:600;font-size:.95rem;border-bottom:2px solid transparent;white-space:nowrap;display:flex;align-items:center;gap:7px;border-radius:0}
-.tabs button:hover{color:var(--text)}
-.tabs button.active{color:var(--signal);border-bottom-color:var(--signal)}
-.tabs .count{font-size:.72rem;font-weight:700;padding:1px 7px;border-radius:10px;background:var(--fault-soft);color:var(--fault)}
 .appbar-right{margin-left:auto;display:flex;align-items:center;gap:8px;flex:none}
 .gsearch{position:relative}
 .gsearch input{height:36px;width:250px;padding:0 12px 0 34px;border:1px solid var(--line);border-radius:var(--r-sm);background:var(--surface)}
@@ -367,8 +371,8 @@ label.f{display:flex;flex-direction:column;gap:6px;font-size:.84rem;font-weight:
 .toolbar{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
 .lnk{color:var(--signal);font-weight:600;font-size:.88rem}
 .lnk:hover{text-decoration:underline}
-@media (max-width:1180px){.gsearch{display:none}}
-@media (max-width:760px){.appbar{padding:0 12px;gap:12px}.logo span{display:none}.content{padding:18px 14px}.appbar-right .hide-sm{display:none}}
+@media (max-width:700px){.gsearch{display:none}}
+@media (max-width:760px){.appbar{padding:0 12px;gap:12px}.content{padding:18px 14px}.appbar-right .hide-sm{display:none}}
 
 /* ── panels & tables ── */
 .panel{background:var(--surface);border:1px solid var(--line);border-radius:var(--r-lg);box-shadow:var(--shadow);margin-bottom:20px;min-width:0}
@@ -847,6 +851,8 @@ pre.code .mask{background:var(--fault-soft);color:var(--fault);border-radius:4px
   <symbol id="i-eye" viewBox="0 0 24 24"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></symbol>
   <symbol id="i-trash" viewBox="0 0 24 24"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></symbol>
   <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></symbol>
+  <symbol id="i-fold" viewBox="0 0 24 24"><path d="M11 6l-6 6 6 6M19 6l-6 6 6 6"/></symbol>
+  <symbol id="i-pin" viewBox="0 0 24 24"><path d="M12 21s-7-6.2-7-11.5A7 7 0 0 1 19 9.5C19 14.800 12 21 12 21z"/><circle cx="12" cy="9.500" r="2.500"/></symbol>
   <symbol id="i-menu" viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></symbol>
   <symbol id="i-ext" viewBox="0 0 24 24"><path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/></symbol>
   <symbol id="i-play" viewBox="0 0 24 24"><path d="M7 4l13 8-13 8z"/></symbol>
@@ -897,22 +903,38 @@ pre.code .mask{background:var(--fault-soft);color:var(--fault);border-radius:4px
 
 <!-- ─── APP ─── -->
 <section id="appShell" class="app hidden">
-  <header class="appbar">
-    <div class="logo"><img src="/static/icons/ncm.svg" alt=""><span>NCM</span></div>
-    <nav class="tabs" id="nav">
-      <button data-page="dashboard">Overview</button>
-      <button data-page="devices" data-permission="devices.view">Devices</button>
-      <button data-page="inventory" data-permission="devices.view" title="Inventory and MAC / IP search">Inventory</button>
-      <button data-page="health" data-permission="health.view">Health<span class="count hidden" id="navHealth"></span></button>
-      <button data-page="backups" data-permission="backups.view">Backups<span class="count hidden" id="navFailed"></span></button>
-      <button data-page="search" data-permission="backups.view" title="Search text in every device configuration">Search</button>
-      <button data-page="diff" data-permission="backups.diff" title="Config changes">Changes</button>
-      <button data-page="files" data-permission="files.view" title="File browser">Files</button>
-      <button data-page="schedules" data-permission="schedules.view">Schedules</button>
-      <button data-page="cloud" data-permission="cloud.view">Cloud</button>
-      <button data-page="vlans" data-permission="vlan.view">VLANs</button>
-      <button data-page="ai" data-permission="ai.view">AI review</button>
+  <aside class="side" id="side">
+    <div class="side-top"><div class="logo"><img src="/static/icons/ncm.svg" alt=""><span>NCM</span></div>
+      <button class="side-fold" id="sideFold" onclick="foldSide()"><svg class="ico" aria-hidden="true"><use href="#i-fold"/></svg></button></div>
+    <nav class="nav" id="nav" aria-label="Main">
+      <button data-page="dashboard" title="Overview"><svg class="ico" aria-hidden="true"><use href="#i-dash"/></svg><span class="tx">Overview</span></button>
+      <div class="nav-g"><h2>Devices</h2>
+      <button data-page="devices" data-permission="devices.view" title="Devices"><svg class="ico" aria-hidden="true"><use href="#i-server"/></svg><span class="tx">Devices</span></button>
+      <button data-page="inventory" data-permission="devices.view" title="Inventory: model, software, serial numbers"><svg class="ico" aria-hidden="true"><use href="#i-file"/></svg><span class="tx">Inventory</span></button>
+      <button data-page="health" data-permission="health.view" title="Health"><svg class="ico" aria-hidden="true"><use href="#i-pulse"/></svg><span class="tx">Health</span><span class="count hidden" id="navHealth"></span></button>
+      </div>
+      <div class="nav-g"><h2>Configs</h2>
+      <button data-page="backups" data-permission="backups.view" title="Backups"><svg class="ico" aria-hidden="true"><use href="#i-history"/></svg><span class="tx">Backups</span><span class="count hidden" id="navFailed"></span></button>
+      <button data-page="diff" data-permission="backups.diff" title="Config changes"><svg class="ico" aria-hidden="true"><use href="#i-diff"/></svg><span class="tx">Changes</span></button>
+      <button data-page="search" data-permission="backups.view" title="Search text in every device configuration"><svg class="ico" aria-hidden="true"><use href="#i-search"/></svg><span class="tx">Config search</span></button>
+      <button data-page="files" data-permission="files.view" title="File browser"><svg class="ico" aria-hidden="true"><use href="#i-folder"/></svg><span class="tx">Files</span></button>
+      </div>
+      <div class="nav-g"><h2>Network</h2>
+      <button data-page="vlans" data-permission="vlan.view" title="VLANs"><svg class="ico" aria-hidden="true"><use href="#i-map"/></svg><span class="tx">VLANs</span></button>
+      <button data-page="inventory" data-tab="find" data-permission="devices.view" title="Which switch and port a MAC or IP is on"><svg class="ico" aria-hidden="true"><use href="#i-pin"/></svg><span class="tx">Find MAC / IP</span></button>
+      </div>
+      <div class="nav-g"><h2>Automation</h2>
+      <button data-page="schedules" data-permission="schedules.view" title="Schedules"><svg class="ico" aria-hidden="true"><use href="#i-clock"/></svg><span class="tx">Schedules</span></button>
+      <button data-page="cloud" data-permission="cloud.view" title="Cloud copies"><svg class="ico" aria-hidden="true"><use href="#i-cloud"/></svg><span class="tx">Cloud copies</span></button>
+      </div>
+      <div class="nav-g"><h2>Assistant</h2>
+      <button data-page="ai" data-permission="ai.view" title="AI review"><svg class="ico" aria-hidden="true"><use href="#i-ai"/></svg><span class="tx">AI review</span></button>
+      </div>
     </nav>
+  </aside>
+  <div class="side-shade" onclick="$('appShell').classList.remove('nav-open')"></div>
+  <header class="appbar">
+    <button class="nav-btn" onclick="$('appShell').classList.add('nav-open')" aria-label="Open menu"><svg class="ico"><use href="#i-menu"/></svg></button>
     <div class="appbar-right">
       <div class="gsearch"><svg class="ico"><use href="#i-search"/></svg><input id="gSearch" placeholder="Search devices, IPs" onkeydown="if(event.key==='Enter')globalSearch()"><kbd>/</kbd></div>
       <button class="btn btn-ghost btn-sm btn-icon hide-sm" onclick="refreshCurrent()" title="Refresh" aria-label="Refresh"><svg><use href="#i-refresh"/></svg></button>
@@ -1544,6 +1566,7 @@ function showApp() {
   $('avatar').textContent = u.split(/\s+/).map(x => x[0]).join('').slice(0,2).toUpperCase();
   $('avatar').title = u;
   document.querySelectorAll('[data-permission]').forEach(el => el.classList.toggle('hidden', !can(el.dataset.permission)));
+  document.querySelectorAll('.nav-g').forEach(g => g.classList.toggle('hidden', !g.querySelector('button:not(.hidden)')));
 }
 async function login() {
   const b = $('loginButton'); b.disabled = true; b.innerHTML = '<span class="spin"></span> Signing in';
@@ -1578,7 +1601,26 @@ const TITLES = { dashboard:'Overview', devices:'Devices', backups:'Backups', dif
   schedules:'Schedules', health:'Device health', cloud:'Cloud backup', ai:'AI review', profile:'My profile', users:'Users', audit:'Audit log', security:'Security', updates:'Updates', roadmap:'Roadmap', vlans:'VLANs', inventory:'Inventory', apikeys:'API keys' };
 const PAGE_PERM = { devices:'devices.view', backups:'backups.view', search:'backups.view', diff:'backups.diff', files:'files.view',
   schedules:'schedules.view', health:'health.view', cloud:'cloud.view', ai:'ai.view', users:'users.view', audit:'audit.view', security:'security.view', updates:'system.view', vlans:'vlan.view', inventory:'devices.view', apikeys:'api.manage' };
-document.querySelectorAll('#nav button[data-page], #userMenu button[data-page]').forEach(b => b.onclick = () => { $('userMenu').classList.add('hidden'); showPage(b.dataset.page); });
+document.querySelectorAll('#nav button[data-page], #userMenu button[data-page]').forEach(b => b.onclick = () => { $('userMenu').classList.add('hidden'); openNav(b); });
+function openNav(b) {
+  if (b.dataset.page === 'inventory') S.inv.tab = b.dataset.tab === 'find' ? 'find' : 'hw';
+  showPage(b.dataset.page);
+}
+function markNav() {
+  const find = S.page === 'inventory' && S.inv.tab === 'find';
+  document.querySelectorAll('#nav button').forEach(x => {
+    const on = x.dataset.page === S.page && (x.dataset.tab === 'find') === find;
+    x.classList.toggle('active', on); on ? x.setAttribute('aria-current', 'page') : x.removeAttribute('aria-current');
+  });
+}
+function foldSide(mini = document.documentElement.dataset.side !== 'mini', save = true) {
+  document.documentElement.dataset.side = mini ? 'mini' : 'full';
+  $('sideFold').title = mini ? 'Show the menu names' : 'Fold the menu to icons'; $('sideFold').setAttribute('aria-label', $('sideFold').title);
+  if (!save) return;
+  try { localStorage.setItem('ncm_side', mini ? 'mini' : 'full'); } catch (_) {}
+  setTimeout(() => { if (S.summary && S.page === 'dashboard' && isClassic()) renderActivity(S.summary.activity); }, 200);
+}
+foldSide(document.documentElement.dataset.side === 'mini', false);
 function toggleUserMenu(e) { e.stopPropagation(); $('userMenu').classList.toggle('hidden'); }
 document.addEventListener('click', e => { if (!e.target.closest('.umenu')) $('userMenu').classList.add('hidden'); });
 function globalSearch() {
@@ -1590,7 +1632,7 @@ function showPage(n) {
   if (!TITLES[n] || (PAGE_PERM[n] && !can(PAGE_PERM[n]))) n = 'dashboard';
   S.page = n;
   document.querySelectorAll('.page').forEach(x => x.classList.toggle('active', x.id === 'page-' + n));
-  document.querySelectorAll('#nav button').forEach(x => x.classList.toggle('active', x.dataset.page === n));
+  markNav();
   document.title = `${TITLES[n]} - NCM`;
   $('appShell').classList.remove('nav-open');
   if (location.hash !== '#' + n) history.replaceState(null, '', '#' + n);
@@ -1607,7 +1649,7 @@ function refreshCurrent(fromNav) {
   if (n === 'schedules') loadSchedules();
   if (n === 'cloud') loadCloud();
   if (n === 'health') { loadHealth(); loadServer(); }
-  if (n === 'inventory') loadInventory();
+  if (n === 'inventory') invTab(S.inv.tab);
   if (n === 'apikeys') loadApiKeys();
   if (n === 'users') loadUsers();
   if (n === 'audit') loadAudit();
@@ -1816,7 +1858,7 @@ const fmtBytes = b => b == null ? '—' : b < 1024 ? b + ' B' : b < 1048576 ? (b
 const fmtDur = s => { if (s == null) return '—'; const d = Math.floor(s / 86400), h = Math.floor(s % 86400 / 3600), m = Math.floor(s % 3600 / 60); return d ? `${d}d ${h}h` : h ? `${h}h ${m}m` : `${m}m`; };
 S.inv = { tab: 'hw', q: '', older: false };
 function invTab(t) {
-  S.inv.tab = t;
+  S.inv.tab = t; markNav();
   document.querySelectorAll('#invTabs button').forEach(b => b.classList.toggle('on', b.dataset.v === t));
   $('invHw').classList.toggle('hidden', t !== 'hw'); $('invFind').classList.toggle('hidden', t !== 'find');
   if (t === 'find') { loadFind(); setTimeout(() => $('fdQ')?.focus(), 50); } else loadInventory();
@@ -4349,12 +4391,12 @@ function renderRoadmap() {
 // ───────────── theme, keys, boot ─────────────
 // ───────────── looks: layout + colours, per user (2.7) ─────────────
 const LOOKS = [
-  { id:'classic-light', name:'Classic Light', note:'The NCM you know, light', dark:false, side:false, c:{ bg:'#f6f7f9', bar:'#ffffff', card:'#ffffff', line:'#e4e7ec', acc:'#1f4fd8', ink:'#101828' } },
-  { id:'classic-dark',  name:'Classic Dark',  note:'The NCM you know, dark',  dark:true,  side:false, c:{ bg:'#0f1218', bar:'#171b23', card:'#171b23', line:'#272d39', acc:'#6b8cff', ink:'#e8ecf3' } },
-  { id:'noc',           name:'NOC Night',     note:'Sidebar, live events, site health grid', dark:true, side:true, c:{ bg:'#090e1b', bar:'#070b16', card:'#0f1628', line:'#1a2442', acc:'#3fd18f', ink:'#e6ebf5' } },
-  { id:'paper',         name:'Paper Ops',     note:'Morning summary and change timeline', dark:false, side:false, c:{ bg:'#f3efe6', bar:'#f3efe6', card:'#fffdf8', line:'#e6dfcf', acc:'#0f6e5f', ink:'#1d1b16' } },
+  { id:'classic-light', name:'Classic Light', note:'The NCM you know, light', dark:false, side:true, c:{ bg:'#f6f7f9', bar:'#ffffff', card:'#ffffff', line:'#e4e7ec', acc:'#1f4fd8', ink:'#101828' } },
+  { id:'classic-dark',  name:'Classic Dark',  note:'The NCM you know, dark',  dark:true,  side:true, c:{ bg:'#0f1218', bar:'#171b23', card:'#171b23', line:'#272d39', acc:'#6b8cff', ink:'#e8ecf3' } },
+  { id:'noc',           name:'NOC Night',     note:'Live events, site health grid', dark:true, side:true, c:{ bg:'#090e1b', bar:'#070b16', card:'#0f1628', line:'#1a2442', acc:'#3fd18f', ink:'#e6ebf5' } },
+  { id:'paper',         name:'Paper Ops',     note:'Morning summary and change timeline', dark:false, side:true, c:{ bg:'#f3efe6', bar:'#f3efe6', card:'#fffdf8', line:'#e6dfcf', acc:'#0f6e5f', ink:'#1d1b16' } },
   { id:'topology',      name:'Topology',      note:'Network map first, device details beside it', dark:false, side:true, c:{ bg:'#eef2f7', bar:'#ffffff', card:'#ffffff', line:'#e4e7ec', acc:'#7c3aed', ink:'#101828' } },
-  { id:'bento',         name:'Bento',         note:'Cards of every size, lime accents', dark:true, side:false, c:{ bg:'#101217', bar:'#101217', card:'#171a22', line:'#232735', acc:'#c6f36b', ink:'#eceff4' } },
+  { id:'bento',         name:'Bento',         note:'Cards of every size, lime accents', dark:true, side:true, c:{ bg:'#101217', bar:'#101217', card:'#171a22', line:'#232735', acc:'#c6f36b', ink:'#eceff4' } },
 ];
 const lookOf = id => LOOKS.find(l => l.id === id) || LOOKS[0];
 function isClassic() { return (document.documentElement.dataset.look || 'classic-light').startsWith('classic'); }
@@ -4433,7 +4475,7 @@ function eventsFeed(d, f) {
   const ev = [];
   f.failed.forEach(p => ev.push({ t:p.last_backup_at, c:'var(--fault)', a:`${p.hostname} backup failed`, b:p.last_error || 'see Backups' }));
   f.changes.forEach(c => ev.push({ t:c.created_at, c:c.risk === 'critical' || c.risk === 'high' ? 'var(--fault)' : 'var(--act)', a:`Change on ${c.hostname}`, b:`+${c.added} −${c.removed}${c.risk ? ', AI risk ' + c.risk : ''}` }));
-  (S.health?.devices || []).filter(x => x.check && ['critical', 'warning'].includes(x.check.status)).forEach(x => ev.push({ t:x.check.created_at, c:x.check.status === 'critical' ? 'var(--fault)' : 'var(--act)', a:`${x.hostname}: health ${x.check.status}`, b:(x.check.issues || [])[0]?.message || (x.check.issues || [])[0] || '' }));
+  (S.health?.devices || []).filter(x => x.check && ['critical', 'warning'].includes(x.check.status)).forEach(x => ev.push({ t:x.check.created_at, c:x.check.status === 'critical' ? 'var(--fault)' : 'var(--act)', a:`${x.hostname}: health ${x.check.status}`, b:(x.check.issues || [])[0]?.text || '' }));
   if (S.cloud?.last_sync_at) ev.push({ t:S.cloud.last_sync_at, c:'var(--link)', a:'Google Drive sync', b:`${S.cloud.root_folder || ''}` });
   if (S.onedrive?.last_sync_at) ev.push({ t:S.onedrive.last_sync_at, c:'var(--link)', a:'OneDrive sync', b:`${S.onedrive.root_folder || ''}` });
   const okRecent = f.ports.filter(p => p.state === 'ok' && p.last_backup_at).sort((a, b) => b.last_backup_at.localeCompare(a.last_backup_at)).slice(0, 2);
@@ -4602,7 +4644,7 @@ function bentoAsk(q) { toggleChat(true); setTimeout(() => { const i = $('chatInp
 document.addEventListener('keydown', e => {
   if (e.key === '/' && !e.target.closest('input,textarea,select') && S.user) { e.preventDefault(); $('gSearch').focus(); }
 });
-document.addEventListener('keydown', e => { if (e.key === 'Escape') document.querySelectorAll('.modal').forEach(m => m.classList.add('hidden')); });
+document.addEventListener('keydown', e => { if (e.key === 'Escape') $('appShell').classList.remove('nav-open'); if (e.key === 'Escape') document.querySelectorAll('.modal').forEach(m => m.classList.add('hidden')); });
 window.addEventListener('resize', () => { if (S.summary && S.page === 'dashboard' && isClassic()) renderActivity(S.summary.activity); });
 window.addEventListener('hashchange', () => { const n = location.hash.slice(1); if (S.user && n && n !== S.page) showPage(n); });
 

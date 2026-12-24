@@ -16,6 +16,7 @@
   - Audit log: `API_KEY_CREATE`, `API_KEY_REVOKE`, and `API_CONFIG_READ` for every configuration read through the API.
   - The page lists every route with curl examples for this server.
 - New table `api_keys` (migration 0006).
+- **New side menu** instead of the 12 items along the top: Devices, Configs, Network, Automation and Assistant groups with icons, in all six looks. Fold it to a narrow icon bar (remembered in the browser); on phones it opens as a drawer. **Find MAC / IP** has its own menu item. Every page is one click away.
 - **Two-step sign-in** (My profile → Two-step sign-in) with Google Authenticator, Microsoft Authenticator or any TOTP app: scan the QR code, confirm one code, and save 10 one-time recovery codes.
   - Optional for everyone by default. A Super Admin can require it for admins or for everyone on the **Security** page; those users set it up at their next page load.
   - The secret is stored encrypted, recovery codes only as hashes. Each code works once, and wrong codes count towards the sign-in lockout.
@@ -33,6 +34,7 @@
 - Device names and addresses are checked for unsafe characters. Exported CSV cells cannot start a formula in Excel. Files opened with secrets in the file browser are in the audit log.
 
 **Fixed**
+- NOC Night: health events showed "[object Object]" instead of the problem.
 - Port and VLAN changes: two clicks (or two tabs) could push the same plan twice.
 - Port changes: rollback was offered when nothing had been pushed, could undo a change someone made later, and rewrote the source port of a copy. A failed backup after the push was shown as *Done* although the ports had not been checked.
 - A description or VLAN name containing "failed" or "error:" no longer stops a push.
