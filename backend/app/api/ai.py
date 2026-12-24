@@ -242,6 +242,27 @@ def _clean_url(url):
     return url or None
 
 
+def _check_target(url, user):
+    """Stop NCM from being used to reach internal services: link-local (cloud metadata) never,
+    private and loopback addresses only for roles that manage AI (a local Ollama, for example)."""
+    import ipaddress
+    import socket
+    from urllib.parse import urlparse
+    from app.core.rbac import has_permission
+    if not url:
+        return
+    host = urlparse(url).hostname or ""
+    try:
+        addrs = {ipaddress.ip_address(i[4][0].split("%")[0]) for i in socket.getaddrinfo(host, None)}
+    except (OSError, ValueError):
+        return                                       # does not resolve: the request itself will fail
+    addrs = {getattr(a, "ipv4_mapped", None) or a for a in addrs}
+    if any(a.is_link_local or a.is_multicast or a.is_unspecified for a in addrs):
+        raise HTTPException(400, "This address is not allowed for an AI provider")
+    if any(not a.is_global for a in addrs) and not has_permission(user.role, "ai.manage"):
+        raise HTTPException(403, "Only admins can use an AI provider on a private or local address")
+
+
 def _provider_or_404(db, pid, user, edit=False) -> AIProvider:
     p = db.get(AIProvider, pid)
     if not p or (p.owner_id is not None and p.owner_id != user.id):
@@ -271,6 +292,7 @@ def create_provider(data: ProviderIn, db: Session = Depends(get_db), user=Depend
         raise HTTPException(400, "Base URL is required for a custom provider")
     if llm.PRESETS[data.kind]["needs_key"] and not (data.api_key or "").strip():
         raise HTTPException(400, "API key is required for this provider")
+    _check_target(_clean_url(data.base_url) or llm.PRESETS[data.kind]["base_url"], user)
     p = AIProvider(name=data.name.strip(), kind=data.kind,
                    base_url=_clean_url(data.base_url) or llm.PRESETS[data.kind]["base_url"],
                    default_model=(data.default_model or "").strip() or None, enabled=data.enabled,
@@ -291,7 +313,12 @@ def update_provider(pid: int, data: ProviderPatch, db: Session = Depends(get_db)
     if data.name is not None:
         p.name = data.name.strip()
     if data.base_url is not None:
-        p.base_url = _clean_url(data.base_url) or llm.PRESETS[p.kind]["base_url"]
+        url = _clean_url(data.base_url) or llm.PRESETS[p.kind]["base_url"]
+        if url != (p.base_url or llm.PRESETS[p.kind]["base_url"]):
+            if p.api_key_encrypted and not data.api_key:
+                raise HTTPException(400, "Enter the API key again when you change the base URL")
+            _check_target(url, user)
+        p.base_url = url
     if data.api_key:
         ai_providers.set_key(p, data.api_key)
     if data.default_model is not None:
@@ -321,7 +348,9 @@ def _probe_conn(db, data: ProbeIn, user) -> llm.Conn:
         saved = _provider_or_404(db, data.provider_id, user)
         # A saved key only ever goes to the provider's own saved endpoint, never a URL from the request.
         return ai_providers.conn(saved)
-    return llm.Conn(data.kind, _clean_url(data.base_url) or llm.PRESETS[data.kind]["base_url"], key,
+    url = _clean_url(data.base_url) or llm.PRESETS[data.kind]["base_url"]
+    _check_target(url, user)
+    return llm.Conn(data.kind, url, key,
                     name=llm.PRESETS[data.kind]["label"])
 
 

@@ -1854,7 +1854,7 @@ function renderInvTable() {
 }
 function exportInventory() {
   const cols = ['hostname', 'ip', 'site', 'vendor', 'model', 'version', 'serial', 'uptime', 'older', 'newest_for_model', 'read_at', 'last_backup_at'];
-  const q = v => { v = v == null ? '' : String(v); return /[",\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; };
+  const q = v => { v = v == null ? '' : String(v); if (/^[=+\-@\t\r]/.test(v)) v = "'" + v; /* text, not a formula, in Excel */ return /[",\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; };
   const csv = [cols.join(','), ...invRows().map(r => cols.map(c => q(r[c])).join(','))].join('\n');
   const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([csv], { type:'text/csv' }));
   a.download = `ncm-inventory-${new Date().toISOString().slice(0, 10)}.csv`; a.click(); URL.revokeObjectURL(a.href);
@@ -1983,7 +1983,7 @@ function renderPorts() {
     ${t.hist?.length ? `<div class="pt-hist"><b>Recent port changes on this device</b>${t.hist.slice(0, 8).map(h => `<div><span class="pill ${ptPill(h.status)[1]}">${ptPill(h.status)[0]}</span><span>${esc(h.op)} ${esc(h.source)} → ${esc(h.target)}</span><span class="muted">${esc(ago(h.pushed_at || h.created_at))} by ${esc(h.created_by || '')}</span><button class="lnk" style="margin-left:auto" onclick="ptLoad(${h.id})">Open</button></div>`).join('')}</div>` : ''}`;
 }
 function ptOp(op) { S.pt.op = op; S.pt.after = op === 'move' ? 'clear' : 'keep'; S.pt.job = null; renderPorts(); }
-const ptPill = s => ({ preview: ['Preview', 'plain'], done: ['Done', 'ok'], failed: ['Failed', 'bad'], verify_failed: ['Check', 'warn'], rolled_back: ['Rolled back', 'plain'] })[s] || [s, 'plain'];
+const ptPill = s => ({ preview: ['Preview', 'plain'], done: ['Done', 'ok'], failed: ['Failed', 'bad'], verify_failed: ['Check', 'warn'], rolled_back: ['Rolled back', 'plain'], running: ['Running', 'warn'] })[s] || [s, 'plain'];
 async function ptPreview(btn) {
   const t = S.pt;
   await busy(btn, async () => {
@@ -2001,7 +2001,7 @@ function ptDiff(before, after) {
 }
 function ptJobView(j) {
   const p = j.preview, r = j.results || {}, push = r.push, rb = r.rollback, pre = ptPill(j.status);
-  const canPush = j.status === 'preview' && p.ok, canRb = ['done', 'failed', 'verify_failed'].includes(j.status);
+  const canPush = j.status === 'preview' && p.ok, canRb = j.can_rollback;
   return `<div style="border-top:1px solid var(--line);margin-top:18px;padding-top:16px">
     <div style="display:flex;gap:10px;align-items:center"><h3 style="font-size:1.05rem">${esc(PT_OPS[p.op][0])} ${esc(p.source)} → ${esc(p.target)}</h3><span class="pill ${pre[1]}">${pre[0]}</span></div>
     ${p.checks.length ? `<ul class="pt-chk">${p.checks.map(c => `<li class="${c.level}">${esc(c.msg)}</li>`).join('')}</ul>` : ''}

@@ -703,7 +703,11 @@ def _serialize(row, hostname=None, full=False) -> dict:
     }
     if full:
         d["logs"] = json.loads(row.logs) if row.logs else []
+        from app.services.ai_review import mask_secrets
         d["outputs"] = json.loads(row.outputs) if row.outputs else []
+        for o in d["outputs"]:
+            if o.get("output"):
+                o["output"] = mask_secrets(o["output"])
         d["ai"] = json.loads(row.ai) if row.ai else None
     elif row.ai:
         try:

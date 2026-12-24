@@ -51,11 +51,16 @@ def current() -> dict | None:
     with _lock:
         for r in _runs.values():
             if not r["finished_at"]:
-                return r
-    return None
+                return dict(r, results=list(r["results"]))
+    from app.services import runstate
+    return runstate.running("backup")                # one started by another worker process
 
 
 def start(device_ids: list[int], user: str | None = None) -> dict:
+    from app.services import runstate
+    other = runstate.running("backup")
+    if other and other["id"] not in _runs:
+        return other
     with _lock:
         running = next((r for r in _runs.values() if not r["finished_at"]), None)
         if running:
@@ -66,6 +71,7 @@ def start(device_ids: list[int], user: str | None = None) -> dict:
         _runs[run["id"]] = run
         for old in [k for k, v in _runs.items() if v["finished_at"]][:-10]:   # keep the last few runs
             _runs.pop(old, None)
+    runstate.publish("backup", lambda: get(run["id"]) or run)
 
     def work():
         t0 = time.monotonic()
@@ -82,6 +88,7 @@ def start(device_ids: list[int], user: str | None = None) -> dict:
         with _lock:
             run["finished_at"] = utcnow().isoformat()
             run["seconds"] = round(time.monotonic() - t0, 1)
+        runstate.flush("backup", lambda: get(run["id"]) or run)
         logger.info("Bulk backup %s: %s ok, %s failed in %ss with %s workers", run["id"], run["ok"], run["failed"],
                     run["seconds"], run["workers"])
 
@@ -92,4 +99,7 @@ def start(device_ids: list[int], user: str | None = None) -> dict:
 def get(run_id: str) -> dict | None:
     with _lock:
         r = _runs.get(run_id)
-        return dict(r, results=list(r["results"])) if r else None
+        if r:
+            return dict(r, results=list(r["results"]))
+    from app.services import runstate
+    return runstate.load("backup", run_id)

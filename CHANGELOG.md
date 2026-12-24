@@ -17,6 +17,26 @@
   - The page lists every route with curl examples for this server.
 - New table `api_keys` (migration 0006).
 
+**Security** (review of the whole code; please upgrade)
+- **Secret masking missed several line types**, so Viewers (config view, search, diff) and AI providers could see them: SNMP trap communities (`snmp-server host`, Huawei `securityname`, Junos `trap-group`), SNMPv3 passwords, HSRP / VRRP / GLBP / NHRP keys, WPA and MACsec keys, Palo Alto XML secrets, FortiGate `auth-pwd` / `priv-pwd`, ProCurve and Aruba `ciphertext` / `sha1` hashes, Extreme accounts. All are hidden now. Health check output is masked too.
+- **An Operator could have a saved device password sent to another address** by editing the device's IP, port or protocol and testing it. Operators must now type the device password again for that change. Address changes are in the audit log.
+- **The default `admin` account came back** with the password from `.env` at the next restart when it had been deleted or renamed, and a demoted one became Super Admin again. NCM now creates it only when there is no active Super Admin.
+- Python packages updated: FastAPI, Starlette, Uvicorn, python-multipart and cryptography had known vulnerabilities; python-jose is replaced by PyJWT. Paramiko is pinned to 4.0.0, because 5.x can no longer connect to older switches (SHA-1 key exchange).
+- AI providers: changing the base URL needs the API key again; link-local addresses (cloud metadata) are refused, and only Admins may use private or local addresses.
+- Deleting a user also deletes their personal AI providers and settings, and old sign-in tokens cannot fit a new user with the same name.
+- OneDrive: only files inside the NCM folder can be opened or downloaded. Google Drive sign-in checks the user's permission again when Google returns.
+- Device names and addresses are checked for unsafe characters. Exported CSV cells cannot start a formula in Excel. Files opened with secrets in the file browser are in the audit log.
+
+**Fixed**
+- Port and VLAN changes: two clicks (or two tabs) could push the same plan twice.
+- Port changes: rollback was offered when nothing had been pushed, could undo a change someone made later, and rewrote the source port of a copy. A failed backup after the push was shown as *Done* although the ports had not been checked.
+- A description or VLAN name containing "failed" or "error:" no longer stops a push.
+- A VLAN or port plan cannot run on a new device that got the id of a deleted one.
+- With `uvicorn --workers N`, progress of bulk backups, login changes and MAC/ARP reading works from every worker.
+
+**Tests**
+- 378 tests (was 312), including port changes, rollback and login changes against a simulated Cisco switch over real SSH, and a check that every route needs a sign-in.
+
 ## 2.8.0 (December 2026)
 
 **Added**

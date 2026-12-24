@@ -3,7 +3,7 @@
 
 from datetime import datetime, timedelta, timezone
 
-from jose import jwt
+import jwt
 
 from ncm_fixtures import ADMIN_PASSWORD, USER_PASSWORD
 

@@ -1,10 +1,12 @@
 # Copyright (c) 2026 Justin Thomas. Licensed under the MIT License (see LICENSE).
 # Network Config Manager™ and NCM™ are trademarks of Justin Thomas.
 
-from fastapi import APIRouter, Depends, HTTPException, status
+import secrets
+
+from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
 
-from app.api.deps import current_user, require_permission
+from app.api.deps import require_permission
 from app.core.database import get_db
 from app.core.rbac import ROLE_PERMISSIONS
 from app.models.user import User
@@ -43,6 +45,7 @@ def create_user(payload: UserCreate, db: Session = Depends(get_db),
         password_hash=hash_password(payload.password), role=payload.role,
         is_active=payload.is_active,
         must_change_password=True,          # the user sets their own password at first sign-in
+        token_version=secrets.randbelow(2**30),   # old tokens of a deleted user with this name stay invalid
     )
     db.add(user); db.commit(); db.refresh(user)
     record_audit(db, current, "USER_CREATE", "user", user.id, details=f"username={user.username};role={user.role}")
@@ -95,5 +98,11 @@ def delete_user(user_id: int, db: Session = Depends(get_db),
     if user.role == "super_admin" and current.role != "super_admin":
         raise HTTPException(403, "Only Super Admin can delete Super Admin")
     name = user.username
+    # personal AI providers (with their API keys) and settings go too: ids can be used again
+    from app.models.ai_provider import AIProvider
+    from app.services import settings_store as store
+    db.query(AIProvider).filter(AIProvider.owner_id == user_id).delete(synchronize_session=False)
+    for key in ("ai", "look"):
+        store.set(db, f"user.{user_id}.{key}", None, commit=False)
     db.delete(user); db.commit()
     record_audit(db, current, "USER_DELETE", "user", user_id, details=f"username={name}")

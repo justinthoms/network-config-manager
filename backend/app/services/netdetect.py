@@ -75,7 +75,7 @@ def _stp(vendor: str, t: str) -> dict:
             for x in ids if isinstance(ids, list) else []:
                 mp[x] = int(mi.group(1))
         region = {"name": name, "revision": rev, "map": mp,
-                  "digest": hashlib.sha1(f"{name}|{rev}|{sorted(mp.items())}".encode()).hexdigest()[:12]}
+                  "digest": hashlib.sha1(f"{name}|{rev}|{sorted(mp.items())}".encode(), usedforsecurity=False).hexdigest()[:12]}
 
     # Bridge priorities: per VLAN (PVST) or per MST instance
     prio = {}

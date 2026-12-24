@@ -14,6 +14,8 @@ from app.services import settings_store as store
 from app.services import vlanops
 from app.services.audit import record_audit
 
+from app.api.ports import _claim  # noqa: E402
+
 router = APIRouter()
 
 
@@ -178,6 +180,26 @@ def _super_admin_only(user):
         raise HTTPException(403, "Only a Super Admin can change device configuration")
 
 
+def _same_devices(db, j):
+    """The plan names devices by id; make sure each id is still the device it was made for."""
+    from app.models.device import Device
+    for d in json.loads(j.preview)["devices"]:
+        dev = db.get(Device, d["id"])
+        if dev is None or (d.get("hostname") and dev.hostname != d["hostname"]):
+            raise HTTPException(409, f"{d.get('hostname') or d['id']} was deleted or renamed since this plan was made. "
+                                     "Make a new preview.")
+
+
+def _run(db, j, user, was, rollback=False):
+    try:
+        vlanops.run_job(db, j, user, rollback=rollback)
+    except Exception:
+        db.rollback()
+        j.status = was if rollback and was != "running" else "failed"
+        db.commit()
+        raise
+
+
 def _guard(db, j, data, user):
     _super_admin_only(user)
     if not j:
@@ -194,6 +216,7 @@ def push(jid: int, data: ConfirmIn, db: Session = Depends(get_db), user=Depends(
     _guard(db, j, data, user)
     if j.status != "preview":
         raise HTTPException(400, "This plan was already pushed. Make a new preview.")
+    _same_devices(db, j)
     p = json.loads(j.preview)
     # re-check against the newest backups: something may have changed since the preview
     fresh = vlanops.plan(db, {"vlan": p["vlan"], "name": p["name"], "stp_root": (p.get("stp") or {}).get("chosen_root"),
@@ -202,10 +225,11 @@ def push(jid: int, data: ConfirmIn, db: Session = Depends(get_db), user=Depends(
         raise HTTPException(409, "The plan no longer passes the checks: " + "; ".join(c["msg"] for c in fresh["checks"] if c["level"] == "error")[:400])
     if not fresh["changes"]:
         raise HTTPException(400, "Nothing to change: every port already carries this VLAN")
+    was = _claim(db, VlanJob, j, ("preview",))
     j.preview = json.dumps(fresh)
     db.commit()
     record_audit(db, user, "VLAN_JOB_PUSH", "vlan", j.vlan_id, details=f"job {j.id}, {fresh['changes']} devices")
-    vlanops.run_job(db, j, user)
+    _run(db, j, user, was)
     return _job_out(j)
 
 
@@ -213,8 +237,10 @@ def push(jid: int, data: ConfirmIn, db: Session = Depends(get_db), user=Depends(
 def rollback(jid: int, data: ConfirmIn, db: Session = Depends(get_db), user=Depends(require_permission("vlan.push"))):
     j = db.get(VlanJob, jid)
     _guard(db, j, data, user)
-    if j.status not in ("done", "failed", "verify_failed"):
+    if j.status not in ("done", "failed", "verify_failed", "running"):
         raise HTTPException(400, "Only a pushed change can be rolled back")
+    _same_devices(db, j)
+    was = _claim(db, VlanJob, j, ("done", "failed", "verify_failed", "running"))
     record_audit(db, user, "VLAN_JOB_ROLLBACK", "vlan", j.vlan_id, details=f"job {j.id}")
-    vlanops.run_job(db, j, user, rollback=True)
+    _run(db, j, user, was, rollback=True)
     return _job_out(j)

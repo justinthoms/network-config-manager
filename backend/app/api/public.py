@@ -104,6 +104,12 @@ def device(ref: str, db: Session = Depends(get_db), k=Depends(api_key("devices")
     return _dev(d, _last(db, d.id))
 
 
+def _audit(db, k, request, ref, what):
+    record_audit(db, apikeys.principal(k), "API_CONFIG_READ", "backup", ref,
+                 details=f"{what}; key {k.name} ({k.prefix}…){'; with secrets' if k.secrets else ''}",
+                 source_ip=request.client.host if request.client else None)
+
+
 def _config_text(db, b: Backup, k, request) -> tuple[str, bool]:
     from app.api.backups import _read, _safe_backup_path
     from app.services import redact
@@ -111,9 +117,7 @@ def _config_text(db, b: Backup, k, request) -> tuple[str, bool]:
     hidden = not k.secrets
     if hidden:
         text = redact.mask(text)
-    record_audit(db, apikeys.principal(k), "API_CONFIG_READ", "backup", b.id,
-                 details=f"key {k.name} ({k.prefix}…){'; with secrets' if not hidden else ''}",
-                 source_ip=request.client.host if request.client else None)
+    _audit(db, k, request, b.id, "config")
     return text, hidden
 
 
@@ -168,21 +172,23 @@ def device_changes(ref: str, limit: int = Query(default=30, ge=2, le=100), db: S
 
 
 @router.get("/diff")
-def diff(a: int, b: int, db: Session = Depends(get_db), k=Depends(api_key("configs"))):
+def diff(a: int, b: int, request: Request, db: Session = Depends(get_db), k=Depends(api_key("configs"))):
     """Unified diff between two backups of the same device."""
     from app.api.backups import backup_diff
     r = backup_diff(backup_a=a, backup_b=b, ignore_whitespace=False, ignore_volatile=True, cross_device=False,
                     masked=not k.secrets, db=db, user=apikeys.principal(k))
+    _audit(db, k, request, f"{a}..{b}", "diff")
     return {"device_id": r["device_id"], "backup_a": r["backup_a"]["id"], "backup_b": r["backup_b"]["id"],
             "masked": r["masked"], "stats": r.get("stats"), "diff": r["lines"]}
 
 
 @router.get("/search")
-def search(q: str = Query(min_length=2, max_length=200), device: str | None = None, db: Session = Depends(get_db),
+def search(request: Request, q: str = Query(min_length=2, max_length=200), device: str | None = None, db: Session = Depends(get_db),
            k=Depends(api_key("configs"))):
     """Find text in the latest configuration of every device (or one)."""
     from app.api.backups import search_configs
     did = _device(db, device).id if device else None
+    _audit(db, k, request, device or "all", "search")
     return search_configs(q=q, device_id=did, db=db, user=apikeys.principal(k))
 
 

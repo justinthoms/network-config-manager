@@ -62,7 +62,8 @@ def ip_allowed(key, ip: str | None) -> bool:
         a = ipaddress.ip_address(ip or "")
     except ValueError:
         return False
-    return any(a in n for n in nets)
+    a = getattr(a, "ipv4_mapped", None) or a
+    return any(a.version == n.version and a in n for n in nets)
 
 
 def create(db, name, scopes, secrets, allowed_ips, expires_days, user):
@@ -123,7 +124,7 @@ def authenticate(db, raw: str | None, ip: str | None):
             _used[k.id] = now
             n, _pending[k.id] = _pending[k.id], 0
     if write:
-        k.use_count = (k.use_count or 0) + n
+        k.use_count = ApiKey.use_count + n              # added in the database: other workers count too
         k.last_used_at, k.last_used_ip = utcnow(), ip
         db.commit()
     return k

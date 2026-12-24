@@ -211,16 +211,29 @@ _state = {"running": False, "total": 0, "done": 0, "failed": 0, "started_at": No
 _lock = threading.Lock()
 
 
-def state() -> dict:
+def _local() -> dict:
     with _lock:
         return dict(_state)
 
 
+def state() -> dict:
+    s = _local()
+    if s["running"]:
+        return s
+    from app.services import runstate
+    other = runstate.running("tables")               # being read by another worker process
+    return other or s
+
+
 def refresh_all(device_ids: list[int]) -> dict:
+    from app.services import runstate
+    if runstate.running("tables"):
+        raise RuntimeError("MAC/ARP tables are already being read")
     with _lock:
         if _state["running"]:
             raise RuntimeError("MAC/ARP tables are already being read")
         _state.update(running=True, total=len(device_ids), done=0, failed=0, started_at=utcnow().isoformat(), finished_at=None)
+    runstate.publish("tables", _local)
 
     def one(did):
         from app.core.database import SessionLocal
@@ -244,6 +257,7 @@ def refresh_all(device_ids: list[int]) -> dict:
             list(ex.map(one, device_ids))
         with _lock:
             _state.update(running=False, finished_at=utcnow().isoformat(), seconds=round(time.monotonic() - t0, 1))
+        runstate.flush("tables", _local)
 
     threading.Thread(target=work, name="ncm-tables", daemon=True).start()
     return state()

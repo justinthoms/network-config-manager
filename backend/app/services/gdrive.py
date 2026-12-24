@@ -24,7 +24,7 @@ from pathlib import Path
 from urllib.parse import urlencode
 
 import httpx
-from jose import jwt, JWTError
+import jwt
 
 from app.core.config import settings
 from app.core.security import ALGORITHM
@@ -151,7 +151,7 @@ def build_auth_url(db, user_id: int) -> str:
 def verify_state(state: str) -> int:
     try:
         payload = jwt.decode(state, settings.secret_key, algorithms=[ALGORITHM])
-    except JWTError as exc:
+    except jwt.PyJWTError as exc:
         raise DriveError("Sign-in link expired or invalid. Start the connection again.") from exc
     if payload.get("purpose") != "gdrive-oauth":
         raise DriveError("Invalid OAuth state")

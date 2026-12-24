@@ -3,7 +3,7 @@
 
 from fastapi import Depends, HTTPException, Request
 from fastapi.security import OAuth2PasswordBearer
-from jose import jwt, JWTError
+import jwt
 from sqlalchemy.orm import Session
 from app.core.database import get_db
 from app.core.config import settings
@@ -24,7 +24,7 @@ def current_user(request: Request, token: str = Depends(oauth2_scheme), db: Sess
         # typ is required: other JWTs signed with the same key (e.g. OAuth state) are not sign-in tokens
         if not username or payload.get("typ") != "access":
             raise HTTPException(401, "Invalid token")
-    except JWTError:
+    except jwt.PyJWTError:
         raise HTTPException(401, "Invalid or expired token")
     user = db.query(User).filter(User.username == username).first()
     if not user or not user.is_active:

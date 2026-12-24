@@ -96,12 +96,11 @@ def _reason(msg: str) -> str:
     return "Login test failed"
 
 
-def current() -> dict | None:
-    with _lock:
-        return next((dict(r, results=list(r["results"])) for r in _runs.values() if not r["finished_at"]), None)
-
-
 def start(devices: list[dict], username: str | None, password: str | None, verify: bool, user: str | None) -> dict:
+    from app.services import runstate
+    if runstate.running("credentials"):              # also one started by another worker process
+        raise RuntimeError("A credential change is already running. Wait for it to finish.")
+    pw_enc = encrypt_secret(password) if password else None
     with _lock:
         if any(not r["finished_at"] for r in _runs.values()):
             raise RuntimeError("A credential change is already running. Wait for it to finish.")
@@ -112,7 +111,7 @@ def start(devices: list[dict], username: str | None, password: str | None, verif
         _runs[run["id"]] = run
         for old in [k for k, v in _runs.items() if v["finished_at"]][:-5]:
             _runs.pop(old, None)
-    pw_enc = encrypt_secret(password) if password else None
+    runstate.publish("credentials", lambda: get(run["id"]) or run)
 
     def work():
         t0 = time.monotonic()
@@ -127,6 +126,7 @@ def start(devices: list[dict], username: str | None, password: str | None, verif
         with _lock:
             run["finished_at"] = utcnow().isoformat()
             run["seconds"] = round(time.monotonic() - t0, 1)
+        runstate.flush("credentials", lambda: get(run["id"]) or run)
         logger.info("Credential change %s: %s updated, %s kept (verify=%s)", run["id"], run["updated"], run["kept"], verify)
 
     threading.Thread(target=work, name="ncm-cred-" + run["id"], daemon=True).start()
@@ -136,4 +136,7 @@ def start(devices: list[dict], username: str | None, password: str | None, verif
 def get(run_id: str) -> dict | None:
     with _lock:
         r = _runs.get(run_id)
-        return dict(r, results=list(r["results"])) if r else None
+        if r:
+            return dict(r, results=list(r["results"]))
+    from app.services import runstate
+    return runstate.load("credentials", run_id)
