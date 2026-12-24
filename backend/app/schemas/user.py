@@ -29,4 +29,5 @@ class UserOut(BaseModel):
     is_active: bool
     must_change_password: bool = False
     last_login_at: Optional[datetime] = None
+    totp_enabled_at: Optional[datetime] = None
     model_config = ConfigDict(from_attributes=True)

@@ -16,6 +16,11 @@
   - Audit log: `API_KEY_CREATE`, `API_KEY_REVOKE`, and `API_CONFIG_READ` for every configuration read through the API.
   - The page lists every route with curl examples for this server.
 - New table `api_keys` (migration 0006).
+- **Two-step sign-in** (My profile → Two-step sign-in) with Google Authenticator, Microsoft Authenticator or any TOTP app: scan the QR code, confirm one code, and save 10 one-time recovery codes.
+  - Optional for everyone by default. A Super Admin can require it for admins or for everyone on the **Security** page; those users set it up at their next page load.
+  - The secret is stored encrypted, recovery codes only as hashes. Each code works once, and wrong codes count towards the sign-in lockout.
+  - Lost phone: use a recovery code, ask an Admin for **Reset two-step** on the Users page, or run `python3 -m app.reset_2fa <username>` in the `backend` folder on the server.
+  - Audit log: `2FA_ENABLE`, `2FA_DISABLE`, `2FA_RESET`, `2FA_RECOVERY_CODES`, `2FA_POLICY`. New package `segno` (QR code, made on the server), migration 0007.
 
 **Security** (review of the whole code; please upgrade)
 - **Secret masking missed several line types**, so Viewers (config view, search, diff) and AI providers could see them: SNMP trap communities (`snmp-server host`, Huawei `securityname`, Junos `trap-group`), SNMPv3 passwords, HSRP / VRRP / GLBP / NHRP keys, WPA and MACsec keys, Palo Alto XML secrets, FortiGate `auth-pwd` / `priv-pwd`, ProCurve and Aruba `ciphertext` / `sha1` hashes, Extreme accounts. All are hidden now. Health check output is masked too.
@@ -35,7 +40,7 @@
 - With `uvicorn --workers N`, progress of bulk backups, login changes and MAC/ARP reading works from every worker.
 
 **Tests**
-- 378 tests (was 312), including port changes, rollback and login changes against a simulated Cisco switch over real SSH, and a check that every route needs a sign-in.
+- 385 tests (was 312), including port changes, rollback and login changes against a simulated Cisco switch over real SSH, and a check that every route needs a sign-in.
 
 ## 2.8.0 (December 2026)
 

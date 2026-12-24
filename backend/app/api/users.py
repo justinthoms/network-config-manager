@@ -106,3 +106,22 @@ def delete_user(user_id: int, db: Session = Depends(get_db),
         store.set(db, f"user.{user_id}.{key}", None, commit=False)
     db.delete(user); db.commit()
     record_audit(db, current, "USER_DELETE", "user", user_id, details=f"username={name}")
+
+
+@router.post("/{user_id}/2fa/reset", response_model=UserOut)
+def reset_two_step(user_id: int, db: Session = Depends(get_db), current: User = Depends(require_permission("users.edit"))):
+    """For a user who lost the phone: they sign in with the password and set it up again."""
+    user = db.get(User, user_id)
+    if not user:
+        raise HTTPException(404, "User not found")
+    if user.id == current.id:
+        raise HTTPException(400, "Turn your own two-step sign-in off in My profile")
+    if user.role in ("super_admin", "admin") and current.role != "super_admin":
+        raise HTTPException(403, "Only Super Admin can reset two-step sign-in of an Admin")
+    from app.services import twofactor
+    twofactor.clear(user)
+    user.token_version = (user.token_version or 0) + 1
+    db.commit()
+    db.refresh(user)
+    record_audit(db, current, "2FA_RESET", "user", user.id, details=f"username={user.username}")
+    return user

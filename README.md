@@ -30,6 +30,7 @@ Built for NOC and network operations teams who want a simple, private alternativ
 - 📍 **Find a MAC or IP**: NCM reads MAC and ARP tables and shows the switch and access port where a device is plugged in, its VLAN and IP, and since when.
 - 🖥 **NCM server health**: CPU, memory and storage of the server NCM runs on, NCM's own disk use, and a warning before the disk fills up.
 - 🔌 **Read-only API** for other applications (NOC dashboards, Zabbix, scripts): find a device by name, read its configuration, changes, health and inventory, or find a MAC/IP. API keys are created by Admins, scoped, optionally limited to IPs, and can never change anything.
+- 🔐 **Two-step sign-in** with an authenticator app and recovery codes; can be required for admins or everyone. Locked out? `python3 -m app.reset_2fa <username>` in `backend`.
 - 📥 CSV import/export, installable as a web app.
 
 ## Looks

@@ -875,6 +875,7 @@ pre.code .mask{background:var(--fault-soft);color:var(--fault);border-radius:4px
       <p class="sub">Backups, change history and device inventory in one place.</p>
       <label class="f">Username<input class="input" id="loginUsername" autocomplete="username" required></label>
       <label class="f">Password<input class="input" id="loginPassword" type="password" autocomplete="current-password" required></label>
+      <label class="f hidden" id="loginCodeWrap">Code from your authenticator app<input class="input mono" id="loginCode" autocomplete="one-time-code" maxlength="20" placeholder="123456"><span class="pwrules">No phone? Type one of your recovery codes.</span></label>
       <button id="loginButton" class="btn btn-primary" style="height:42px;justify-content:center">Sign in</button>
       <p id="loginMessage" class="msg"></p>
     </form>
@@ -1197,6 +1198,7 @@ pre.code .mask{background:var(--fault-soft);color:var(--fault);border-radius:4px
               <p class="pwrules">At least 10 characters, with three of: lower case, upper case, digits, symbols. Changing it signs out your other sessions.</p>
               <div class="form-actions"><button class="btn" onclick="changePassword()">Change password</button></div>
             </div></div>
+            <div class="panel"><div class="panel-head"><div><h3>Two-step sign-in</h3><p>A code from an app on your phone, besides your password</p></div><span id="tsPill"></span></div><div class="panel-body" id="tsPanel"></div></div>
             <div class="panel"><div class="panel-head"><div><h3>Sessions</h3><p id="pfSess"></p></div></div><div class="panel-body">
               <p class="muted" style="font-size:.9rem">Lost a laptop, or signed in on a shared PC? Sign out every browser where you are signed in, including this one.</p>
               <div class="form-actions"><button class="btn btn-danger" onclick="logoutAll()">Sign out everywhere</button></div>
@@ -1377,6 +1379,9 @@ pre.code .mask{background:var(--fault-soft);color:var(--fault);border-radius:4px
     <div class="form-actions"><button class="btn" onclick="closeModal('provModal')">Cancel</button><button class="btn btn-primary" onclick="saveProvider()">Save</button></div>
   </div></div></div>
 
+<div id="tsModal" class="modal hidden"><div class="modal-box" style="width:min(520px,100%)">
+  <div class="modal-head"><h3 id="tsTitle">Two-step sign-in</h3></div><div class="modal-body" id="tsBody"></div></div></div>
+
 <div id="pwModal" class="modal hidden"><div class="modal-box" style="width:min(480px,100%)">
   <div class="modal-head"><h3>Set a new password</h3></div>
   <div class="modal-body">
@@ -1507,6 +1512,7 @@ async function apiJSON(url, opt) {
   const r = await api(url, opt);
   let d = null; try { d = await r.json(); } catch (_) {}
   if (r.status === 403 && d?.detail === 'password_change_required') { showForcedPassword(); throw Error('Set a new password first'); }
+  if (r.status === 403 && d?.detail === 'two_step_required') { openTwoStep('setup', true); throw Error('Turn on two-step sign-in first'); }
   if (!r.ok) throw Error((d && (typeof d.detail === 'string' ? d.detail : JSON.stringify(d.detail))) || `Request failed (${r.status})`);
   return d;
 }
@@ -1544,13 +1550,16 @@ async function login() {
   msg('loginMessage', '');
   try {
     const r = await fetch('/api/auth/login', { method:'POST', headers:{'Content-Type':'application/json'},
-      body: JSON.stringify({ username: $('loginUsername').value.trim(), password: $('loginPassword').value }) });
+      body: JSON.stringify({ username: $('loginUsername').value.trim(), password: $('loginPassword').value, code: $('loginCode').value.trim() || null }) });
     const d = await r.json();
-    if (!r.ok) { msg('loginMessage', d.detail || 'Wrong username or password.', 'error'); return; }
+    if (r.status === 401 && d.detail === 'code_required') { $('loginCodeWrap').classList.remove('hidden'); $('loginCode').value = ''; $('loginCode').focus(); return; }
+    if (!r.ok) { msg('loginMessage', d.detail || 'Wrong username or password.', 'error'); if ($('loginCode').value) { $('loginCode').value = ''; $('loginCode').focus(); } return; }
+    $('loginCode').value = ''; $('loginPassword').value = ''; $('loginCodeWrap').classList.add('hidden');
     S.token = d.access_token; localStorage.setItem('ncm_token', S.token);
     S.user = await apiJSON('/api/auth/me');
     showApp(); startIdleWatch();
     if (S.user.must_change_password) return showForcedPassword();
+    if (S.user.two_step_required) return openTwoStep('setup', true);
     await bootData(); showPage(location.hash.slice(1) || 'dashboard');
   } catch (e) { msg('loginMessage', e.message || 'Cannot reach the server.', 'error'); }
   finally { b.disabled = false; b.textContent = 'Sign in'; }
@@ -1559,7 +1568,7 @@ function logout() {
   toggleChat(false); S.chat = []; try { sessionStorage.removeItem('ncm_chat'); } catch (_) {}
   $('chatFab').classList.add('hidden');
   localStorage.removeItem('ncm_token'); S.token = ''; S.user = null;
-  clearInterval(idleTimer); closeModal('pwModal');
+  clearInterval(idleTimer); closeModal('pwModal'); closeModal('tsModal'); $('loginCode').value = ''; $('loginCodeWrap').classList.add('hidden');
   showLogin(); msg('loginMessage', 'You are signed out.', 'success');
 }
 $('loginForm').onsubmit = e => { e.preventDefault(); login(); };
@@ -2983,9 +2992,78 @@ async function forcedPassword() {
     if (d.access_token) { S.token = d.access_token; localStorage.setItem('ncm_token', S.token); }
     S.user = { ...S.user, ...d }; delete S.user.access_token;
     closeModal('pwModal'); toast('Password changed');
+    if (S.user.two_step_required) return openTwoStep('setup', true);
     await bootData(); showPage(location.hash.slice(1) || 'dashboard');
   } catch (e) { msg('fpMsg', e.message, 'error'); }
   finally { btn.disabled = false; }
+}
+// ───────────── two-step sign-in ─────────────
+async function loadTwoStep() {
+  try { const t = await apiJSON('/api/auth/2fa');
+    $('tsPill').innerHTML = `<span class="pill ${t.enabled ? 'ok' : 'warn'}">${t.enabled ? 'On' : 'Off'}</span>`;
+    $('tsPanel').innerHTML = t.enabled ? `<p class="muted" style="font-size:.9rem">On since ${esc(fmt(t.since))}. ${t.recovery_left} recovery code${t.recovery_left === 1 ? '' : 's'} left.${t.required ? ' Your role must use it.' : ''}</p>
+        <div class="form-actions"><button class="btn btn-danger" onclick="openTwoStep('disable')">Turn off</button><button class="btn" onclick="openTwoStep('codes')">New recovery codes</button></div>`
+      : `<p class="muted" style="font-size:.9rem">With it on, a stolen password alone cannot open NCM. Works with Google Authenticator, Microsoft Authenticator and other apps.</p>
+        <div class="form-actions"><button class="btn btn-primary" onclick="openTwoStep('setup')">Turn on</button></div>`;
+  } catch (e) { $('tsPanel').textContent = e.message; }
+}
+function openTwoStep(mode, forced = false) {
+  if (forced && !$('tsModal').classList.contains('hidden')) return;
+  S.ts = { mode, forced };
+  $('tsTitle').textContent = { setup:'Turn on two-step sign-in', codes:'New recovery codes', disable:'Turn off two-step sign-in' }[mode];
+  const cancel = forced ? `<button class="btn btn-ghost" onclick="logout()">Sign out</button>` : `<button class="btn" onclick="closeModal('tsModal')">Cancel</button>`;
+  $('tsBody').innerHTML = `<p style="margin:0 0 14px">${mode === 'setup' ? (forced ? 'Your role must use two-step sign-in. ' : '') + 'Have an authenticator app ready on your phone, then confirm your password.'
+      : mode === 'codes' ? 'The old recovery codes stop working.' : 'After this, your password alone opens NCM again.'}</p>
+    <label class="f">Your password<input class="input" id="ts_pw" type="password" autocomplete="current-password" onkeydown="if(event.key==='Enter')${mode === 'setup' ? 'tsSetup' : 'tsConfirm'}()"></label>
+    ${mode === 'setup' ? '' : `<label class="f" style="margin-top:10px">Code from the app, or a recovery code<input class="input mono" id="ts_code" autocomplete="one-time-code" onkeydown="if(event.key==='Enter')tsConfirm()"></label>`}
+    <p class="msg" id="tsMsg"></p><div class="form-actions">${cancel}<button class="btn ${mode === 'disable' ? 'btn-danger' : 'btn-primary'}" onclick="${mode === 'setup' ? 'tsSetup' : 'tsConfirm'}()">${{ setup:'Continue', codes:'Make new codes', disable:'Turn off' }[mode]}</button></div>`;
+  openModal('tsModal'); setTimeout(() => $('ts_pw')?.focus(), 50);
+}
+async function tsSetup() {
+  try {
+    const d = await apiJSON('/api/auth/2fa/setup', { method:'POST', body: JSON.stringify({ password: $('ts_pw').value }) });
+    $('tsBody').innerHTML = `<ol style="margin:0;padding-left:20px;line-height:1.6"><li>Scan this with the authenticator app.
+        <div style="margin:10px 0"><img src="${esc(d.qr)}" alt="QR code for the authenticator app" style="width:210px;height:210px;border-radius:8px;background:#fff"></div>
+        <span class="muted" style="font-size:.84rem">Cannot scan? Type this key: <span class="mono" style="word-break:break-all">${esc(d.secret.match(/.{1,4}/g).join(' '))}</span></span></li>
+        <li style="margin-top:12px">Type the 6-digit code the app shows.</li></ol>
+      <input class="input mono" id="ts_code" autocomplete="one-time-code" inputmode="numeric" maxlength="7" placeholder="123456" style="margin-top:8px;font-size:1.2rem;letter-spacing:.2em;max-width:200px" onkeydown="if(event.key==='Enter')tsEnable()">
+      <p class="msg" id="tsMsg"></p><div class="form-actions">${S.ts.forced ? `<button class="btn btn-ghost" onclick="logout()">Sign out</button>` : `<button class="btn" onclick="closeModal('tsModal')">Cancel</button>`}<button class="btn btn-primary" onclick="tsEnable()">Turn on</button></div>`;
+    $('ts_code').focus();
+  } catch (e) { msg('tsMsg', e.message, 'error'); }
+}
+async function tsEnable() {
+  try {
+    const d = await apiJSON('/api/auth/2fa/enable', { method:'POST', body: JSON.stringify({ code: $('ts_code').value.trim() }) });
+    S.token = d.access_token; localStorage.setItem('ncm_token', S.token);
+    S.user.two_step = true; S.user.two_step_required = false; tsCodes(d.recovery_codes);
+  } catch (e) { msg('tsMsg', e.message, 'error'); }
+}
+async function tsConfirm() {
+  const off = S.ts.mode === 'disable';
+  try {
+    const d = await apiJSON('/api/auth/2fa/' + (off ? 'disable' : 'recovery-codes'), { method:'POST', body: JSON.stringify({ password: $('ts_pw').value, code: $('ts_code').value.trim() }) });
+    if (!off) return tsCodes(d.recovery_codes);
+    closeModal('tsModal'); S.user.two_step = false; toast('Two-step sign-in is off'); loadTwoStep();
+    if (d.required) openTwoStep('setup', true);
+  } catch (e) { msg('tsMsg', e.message, 'error'); }
+}
+function tsCodes(codes) {
+  $('tsTitle').textContent = 'Save your recovery codes';
+  $('tsBody').innerHTML = `<p style="margin:0 0 12px">Each code signs you in once when you do not have the phone. <b>NCM shows them only now.</b> Keep them somewhere safe, not on the same phone.</p>
+    <div class="codebox" id="tsCodes" style="display:grid;grid-template-columns:1fr 1fr;gap:4px 20px">${codes.map(c => `<span>${esc(c)}</span>`).join('')}</div>
+    <div class="form-actions"><button class="btn" onclick="copyText(${esc(JSON.stringify(codes.join('\n')))})">Copy</button><button class="btn btn-primary" onclick="tsDone()">I have saved them</button></div>`;
+}
+async function tsDone() {
+  closeModal('tsModal');
+  if (S.ts.forced) { await bootData(); showPage(location.hash.slice(1) || 'dashboard'); } else loadTwoStep();
+}
+async function resetTwoStep(id, name) {
+  if (!confirm(`Turn off two-step sign-in for ${name}? They can then sign in with the password alone and set it up again.`)) return;
+  try { await apiJSON(`/api/users/${id}/2fa/reset`, { method:'POST' }); toast(`Two-step sign-in reset for ${name}`); loadUsers(); } catch (e) { toast(e.message, 'err'); }
+}
+async function setTwoStepPolicy(v) {
+  try { await apiJSON('/api/security/two-step', { method:'PUT', body: JSON.stringify({ policy: v }) }); toast('Saved'); } catch (e) { toast(e.message, 'err'); }
+  loadSecurity();
 }
 async function logoutAll() {
   if (!confirm('Sign out of NCM in every browser, including this one?')) return;
@@ -3021,9 +3099,11 @@ async function loadSecurity() {
       <div class="hl-stat ok"><b>${c.ok}</b><span>Passed</span></div><div class="hl-stat"><b>${c.info}</b><span>For information</span></div></div>
     <div class="panel"><div class="panel-head"><h3>Checks</h3></div><div class="sec-list">${d.checks.map(i => `
       <div class="sec-item"><span class="ic ${esc(i.status)}">${SEC_ICON[i.status] || '?'}</span><div><b>${esc(i.title)}</b><p>${esc(i.detail)}</p></div></div>`).join('')}</div></div>
+    <div class="panel"><div class="panel-head"><div><h3>Two-step sign-in</h3><p>${d.two_step.mine || !d.two_step.can_change ? 'Users who must use it set it up at their next page load.' : 'Turn it on for yourself in My profile before you require it.'}</p></div>
+      <select class="input" style="width:230px" aria-label="Who must use two-step sign-in" ${d.two_step.can_change ? '' : 'disabled'} onchange="setTwoStepPolicy(this.value)">${[['off', 'Optional for everyone'], ['admins', 'Required for admins'], ['all', 'Required for everyone']].map(([v, l]) => `<option value="${v}" ${d.two_step.policy === v ? 'selected' : ''}>${l}</option>`).join('')}</select></div></div>
     <div class="panel"><div class="panel-head"><div><h3>Accounts</h3><p>Last sign-in and password age</p></div></div><div class="table-wrap"><table class="t"><thead><tr><th>User</th><th>Role</th><th>Status</th><th>Last sign-in</th><th>From</th><th>Password changed</th></tr></thead><tbody>${d.users.map(u => `
       <tr><td><b>${esc(u.username)}</b></td><td style="text-transform:capitalize">${esc(u.role.replace('_',' '))}</td>
-      <td><span class="pill ${u.is_active ? 'ok' : 'bad'}">${u.is_active ? 'Active' : 'Disabled'}</span>${u.must_change_password && u.is_active ? ' <span class="pill warn plain">Password to change</span>' : ''}</td>
+      <td><span class="pill ${u.is_active ? 'ok' : 'bad'}">${u.is_active ? 'Active' : 'Disabled'}</span>${u.must_change_password && u.is_active ? ' <span class="pill warn plain">Password to change</span>' : ''}${u.two_step ? ' <span class="pill ok plain">Two-step</span>' : ''}</td>
       <td>${u.last_login_at ? esc(fmt(u.last_login_at)) : '<span class="muted">never</span>'}</td><td class="mono">${esc(u.last_login_ip || '—')}</td>
       <td>${u.password_changed_at ? esc(ago(u.password_changed_at)) : '<span class="muted">not recorded</span>'}</td></tr>`).join('')}</tbody></table></div></div>`;
   loadTelemetry();
@@ -3522,10 +3602,11 @@ async function loadUsers() {
     $('usersTable').innerHTML = usersCache.map(u => `<tr>
       <td><div class="dev"><span class="avatar" style="width:30px;height:30px;font-size:.75rem">${esc((u.display_name||u.username).slice(0,2).toUpperCase())}</span><div><b>${esc(u.username)}</b><div class="sub">${esc(u.display_name||'')}</div></div></div></td>
       <td><span class="pill ${['super_admin','admin'].includes(u.role)?'info':'plain'}" style="text-transform:capitalize">${esc(u.role.replace('_',' '))}</span></td>
-      <td><span class="pill ${u.is_active?'ok':'bad'}">${u.is_active?'Active':'Disabled'}</span>${u.must_change_password && u.is_active ? '<div class="sub">Must set a new password</div>' : ''}</td>
+      <td><span class="pill ${u.is_active?'ok':'bad'}">${u.is_active?'Active':'Disabled'}</span>${u.must_change_password && u.is_active ? '<div class="sub">Must set a new password</div>' : ''}${u.totp_enabled_at ? '<div class="sub">Two-step on</div>' : ''}</td>
       <td>${u.last_login_at ? esc(ago(u.last_login_at)) : '<span class="muted">never</span>'}</td>
       <td>${esc(u.email||'—')}</td>
       <td><div class="row-actions">${can('users.edit') ? `<button class="btn btn-sm" onclick="openUserEdit(${u.id})">Edit</button>` : ''}
+      ${can('users.edit') && u.totp_enabled_at && u.id !== S.user.id && (S.user.role === 'super_admin' || !['super_admin', 'admin'].includes(u.role)) ? `<button class="btn btn-sm" title="For a user who lost the phone" onclick="resetTwoStep(${u.id},'${jsq(u.username)}')">Reset two-step</button>` : ''}
       ${can('users.delete') && u.id !== S.user.id ? `<button class="btn btn-sm btn-icon btn-danger" title="Delete" onclick="deleteUser(${u.id},'${jsq(u.username)}')">${ico('trash')}</button>` : ''}</div></td></tr>`).join('');
   } catch (e) { $('usersTable').innerHTML = `<tr><td colspan="5" class="empty">${esc(e.message)}</td></tr>`; }
 }
@@ -3719,6 +3800,7 @@ async function loadProfile() {
   ['pf_cur', 'pf_new', 'pf_new2'].forEach(id => $(id).value = '');
   $('pfSess').textContent = [u.last_login_at ? `Signed in ${fmt(u.last_login_at)}` : '', u.password_changed_at ? `password changed ${ago(u.password_changed_at)}` : '',
     u.session_idle_minutes ? `idle sign-out after ${u.session_idle_minutes} min` : ''].filter(Boolean).join(', ');
+  loadTwoStep();
   if (!can('ai.view')) return;
   try {
     const [providers, pref] = await Promise.all([apiJSON('/api/ai/providers'), apiJSON('/api/ai/preferences')]);
@@ -4533,6 +4615,7 @@ window.addEventListener('hashchange', () => { const n = location.hash.slice(1); 
   try {
     S.user = await apiJSON('/api/auth/me'); showApp(); startIdleWatch();
     if (S.user.must_change_password) return showForcedPassword();
+    if (S.user.two_step_required) return openTwoStep('setup', true);
     await bootData();
     showPage(location.hash.slice(1) || 'dashboard');
     if (gd === 'connected') toast('Google Drive connected');

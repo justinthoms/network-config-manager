@@ -118,6 +118,14 @@ def checks(db, request) -> list[dict]:
                            + ", ".join(u.username for u in weak[:20])) if weak else
                           "No active user is waiting to change a weak or temporary password."})
 
+    from app.services import twofactor
+    no2 = [u.username for u in db.query(User).filter(User.role.in_(("super_admin", "admin")), User.is_active.is_(True),
+                                                    User.totp_enabled_at.is_(None))]
+    out.append({"id": "two_step", "title": "Two-step sign-in for admins", "status": "warning" if no2 else "ok",
+                "detail": (f"{', '.join(no2[:20])} can sign in with a password alone. Turn it on in My profile"
+                           + ("." if twofactor.policy(db) != "off" else ", or require it below.")) if no2 else
+                          "Every Super Admin and Admin signs in with an authenticator code."})
+
     supers = db.query(User).filter(User.role == "super_admin", User.is_active.is_(True)).count()
     out.append({"id": "super_admins", "title": "Number of Super Admins",
                 "status": "ok" if 1 <= supers <= 3 else "warning",
