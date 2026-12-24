@@ -44,11 +44,13 @@ from app.services import llm, ai_providers  # noqa: E402
 # ───────────────────────── masking ─────────────────────────
 
 _KEYWORDS = (r"password|passwd|secret|pre-shared-key|preshared-key|authentication-key|auth-key|"
-             r"key-string|community|shared-key|psk|md5|sha|encrypted-password|key|cipher|plain|"
+             r"key-string|key-octet-string|community|community-string|snmp-community-string|securityname|trap-group|"
+             r"shared-key|psk|pmk|cak|phash|pwd|(?<!-)md5|(?<!-)sha|encrypted-password|encrypted|ciphertext|key|cipher|plain|"
              r"auth|priv|authentication-mode|privacy-mode|psksecret|auth-password|priv-password|passphrase")
 # Algorithm / encoding words between a keyword and its value ("md5 7 <key>", "auth sha512 <key>")
 _MODIFIERS = (r"cipher|simple|irreversible-cipher|encrypted|hash|sha\d*|ascii-text|plain-text|plain|"
-              r"md5|hmac-sha\d*|hmac-md5|aes\d*|des|3des|read|write|ro|rw|key|enc|\d{1,2}")
+              r"md5|hmac-sha\d*|hmac-md5|aes\d*|des|3des|read|write|ro|rw|key|key-string|enc|ascii|text|ciphertext|local|remote|"
+              r"readonly|readwrite|\d{1,3}")
 # [ \t] not \s: a match must never run onto the next config line
 _SECRET_RE = re.compile(
     rf"(?P<pre>\b(?:{_KEYWORDS})\b(?:[ \t]+(?:{_MODIFIERS})\b)*[ \t]+)(?P<val>\"[^\"\n]*\"|\S+)",
@@ -62,6 +64,21 @@ _KV_RE = re.compile(r"(?P<pre>\b(?:password|passwd|secret|psk|pre-shared-key|wpa
                     r"(?P<val>\"[^\"\n]*\"|[^\s\"]+)", re.IGNORECASE)
 # SNMP community names given as name=... on RouterOS
 _ROS_SNMP_RE = re.compile(r"(?P<pre>/snmp community\b[^\n]*?\bname=)(?P<val>\"[^\"\n]*\"|\S+)", re.IGNORECASE)
+# SNMP trap receivers: the community is a bare word after the address and options
+_SNMP_HOST_RE = re.compile(
+    r"(?P<pre>\bsnmp-server host[ \t]+\S+(?:[ \t]+(?:vrf|use-vrf)[ \t]+\S+)?(?:[ \t]+(?:traps?|informs?))?"
+    r"(?:[ \t]+version[ \t]+(?:1|2c|3(?:[ \t]+(?:auth|noauth|priv))?))?[ \t]+)"
+    r"(?!(?:traps?|informs?|version|vrf|use-vrf|community|udp-port|source|poll|trap-level|\d+\.\d+\.\d+\.\d+)(?:\s|$))"
+    r"(?P<val>\"[^\"\n]*\"|\S+)", re.IGNORECASE)
+# First-hop redundancy and NHRP: 'authentication [md5|text] [key-string] [7] <key>'
+_FHRP_RE = re.compile(
+    r"(?P<pre>\b(?:standby|vrrp|glbp|nhrp)\b[^\n]{0,60}?\bauthentication[ \t]+(?:(?:md5|text|key-string|key-chain|\d)[ \t]+)*)"
+    r"(?P<val>\"[^\"\n]*\"|\S+)", re.IGNORECASE)
+_SHA_QUOTED_RE = re.compile(r"(?P<pre>\bsha\d*[ \t]+)(?P<val>\"[^\"\n]+\")", re.IGNORECASE)
+# XML configurations (Palo Alto): <phash>..</phash>, <key>..</key>, <snmp-community-string>..
+_XML_RE = re.compile(r"(?P<pre><(?P<tag>(?:[\w.-]*(?:password|passwd|secret|community|passphrase|phash|private-key|"
+                     r"public-key|auth-key|pre-shared-key|authpwd|privpwd))[\w.-]*|key|hash)(?:[ \t][^<>]*)?>)"
+                     r"(?P<val>[^<\s][^<]*)(?=</(?P=tag)>)", re.IGNORECASE)
 _PEM_RE = re.compile(r"-----BEGIN [A-Z ]*-----.*?-----END [A-Z ]*-----", re.DOTALL)
 _IPV4_RE = re.compile(r"\b(?:25[0-5]|2[0-4]\d|1?\d?\d)(?:\.(?:25[0-5]|2[0-4]\d|1?\d?\d)){3}\b")
 # Values after a keyword that are syntax, not secrets
@@ -87,7 +104,8 @@ def mask_secrets(text: str) -> str:
             return m.group("pre") + "<MASKED-WEAK-DEFAULT>"
         return m.group("pre") + "<MASKED>"
 
-    text = _SECRET_RE.sub(_sub, text)
+    for rx in (_XML_RE, _SNMP_HOST_RE, _FHRP_RE, _SHA_QUOTED_RE, _SECRET_RE):
+        text = rx.sub(_sub, text)
     text = _KV_RE.sub(_sub, text)
     text = _ROS_SNMP_RE.sub(_sub, text)
     return _HASH_RE.sub("<MASKED>", text)

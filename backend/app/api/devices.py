@@ -1,10 +1,11 @@
 # Copyright (c) 2026 Justin Thomas. Licensed under the MIT License (see LICENSE).
 # Network Config Manager™ and NCM™ are trademarks of Justin Thomas.
 
-from fastapi import APIRouter, Depends, HTTPException, Request
+from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
 from app.core.database import get_db
-from app.api.deps import current_user, require_permission
+from app.api.deps import require_permission
+from app.core.rbac import has_permission
 from app.core.crypto import encrypt_secret
 from app.models.device import Device
 from app.models.backup import Backup
@@ -62,6 +63,13 @@ def update_device(device_id: int, data: DeviceUpdate, db: Session = Depends(get_
                   user=Depends(require_permission("devices.edit"))):
     device = db.query(Device).filter(Device.id == device_id).first()
     if not device: raise HTTPException(404, "Device not found")
+    moved = ((data.management_ip is not None and data.management_ip != device.management_ip)
+             or (data.ssh_port is not None and data.ssh_port != device.ssh_port)
+             or (data.protocol is not None and data.protocol.lower() != (device.protocol or "ssh").lower()))
+    if moved and not data.password and not has_permission(user.role, "devices.credentials"):
+        # NCM would send the saved password to the new address; whoever changes it must know the password
+        raise HTTPException(400, "Enter the device password again to change its address, port or protocol")
+    before = f"{device.management_ip}:{device.ssh_port}/{device.protocol}"
     if data.hostname is not None and data.hostname != device.hostname:
         if db.query(Device).filter(Device.hostname == data.hostname, Device.id != device_id).first():
             raise HTTPException(409, "Hostname already exists")
@@ -80,7 +88,10 @@ def update_device(device_id: int, data: DeviceUpdate, db: Session = Depends(get_
     if data.site is not None: device.site = data.site
     if data.enabled is not None: device.enabled = data.enabled
     db.commit(); db.refresh(device)
-    record_audit(db, user, "DEVICE_UPDATE", "device", device.id, details=f"hostname={device.hostname}")
+    after = f"{device.management_ip}:{device.ssh_port}/{device.protocol}"
+    record_audit(db, user, "DEVICE_UPDATE", "device", device.id,
+                 details=f"hostname={device.hostname}" + (f";address {before} -> {after}" if after != before else "")
+                 + (";password changed" if data.password else ""))
     return device
 
 @router.delete("/{device_id}")
@@ -97,7 +108,10 @@ def delete_device(device_id: int, db: Session = Depends(get_db),
     db.query(HealthCheck).filter(HealthCheck.device_id == device_id).delete(synchronize_session=False)
     db.query(AIReview).filter(AIReview.device_id == device_id).delete(synchronize_session=False)
     from app.models.net_entry import NetEntry
+    from app.models.port_job import PortJob
     db.query(NetEntry).filter(NetEntry.device_id == device_id).delete(synchronize_session=False)
+    # SQLite can give the same id to the next device: its port changes must not be offered for rollback there
+    db.query(PortJob).filter(PortJob.device_id == device_id).delete(synchronize_session=False)
     db.delete(device); db.commit()
     record_audit(db, user, "DEVICE_DELETE", "device", device_id, details=f"hostname={name};backup_files=retained")
     return {"success": True, "message": "Device deleted; backup files were retained"}

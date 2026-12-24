@@ -39,7 +39,8 @@ class ConfirmIn(BaseModel):
 
 def _out(j: PortJob, full=True):
     p = json.loads(j.preview)
-    o = {"id": j.id, "device_id": j.device_id, "op": j.op, "source": j.source, "target": j.target, "status": j.status,
+    can_rb = j.status in ("done", "failed", "verify_failed", "running") and portops.was_pushed(j)
+    o = {"can_rollback": can_rb, "id": j.id, "device_id": j.device_id, "op": j.op, "source": j.source, "target": j.target, "status": j.status,
          "created_by": j.created_by, "created_at": j.created_at.isoformat() if j.created_at else None,
          "pushed_at": j.pushed_at.isoformat() if j.pushed_at else None,
          "rolled_back_at": j.rolled_back_at.isoformat() if j.rolled_back_at else None,
@@ -99,6 +100,34 @@ def job(jid: int, db: Session = Depends(get_db), user=Depends(require_permission
     return _out(j)
 
 
+def _claim(db, model, j, allowed) -> str:
+    """Take the job for one push or rollback. Two clicks, two tabs or two workers cannot both get it.
+    A job left 'running' by a restart can be taken again after 15 minutes."""
+    from datetime import timedelta
+    from app.core.timeutil import utcnow
+    was = j.status
+    q = db.query(model).filter(model.id == j.id, model.status == was)
+    if was == "running":
+        q = q.filter(model.pushed_at < utcnow() - timedelta(minutes=15))
+    if was not in allowed or not q.update({"status": "running", "pushed_at": utcnow()}, synchronize_session=False):
+        db.rollback()
+        raise HTTPException(409, "This change is running already, or its state just changed. Reload it.")
+    db.commit()
+    db.refresh(j)
+    return was
+
+
+def _run(db, j, user, was, rollback=False):
+    try:
+        portops.run(db, j, user, rollback=rollback, was=was)
+    except Exception as exc:
+        db.rollback()
+        j.status = was if rollback and was != "running" else "failed"
+        j.results = json.dumps({**json.loads(j.results or "{}"), "rollback" if rollback else "push": {
+            "status": "failed", "pushed": not isinstance(exc, portops.PortError), "error": f"{type(exc).__name__}: {exc}"[:400]}})
+        db.commit()
+
+
 def _guard(db, j, data, user):
     _sa(user)
     if not j:
@@ -117,8 +146,9 @@ def push(jid: int, data: ConfirmIn, db: Session = Depends(get_db), user=Depends(
         raise HTTPException(400, "This plan was already pushed. Make a new preview.")
     if not json.loads(j.preview)["ok"]:
         raise HTTPException(400, "The plan does not pass the checks")
+    was = _claim(db, PortJob, j, ("preview",))
     record_audit(db, user, "PORT_JOB_PUSH", "device", j.device_id, details=f"job {j.id}: {j.op} {j.source} -> {j.target}")
-    portops.run(db, j, user)
+    _run(db, j, user, was)
     return _out(j)
 
 
@@ -126,8 +156,9 @@ def push(jid: int, data: ConfirmIn, db: Session = Depends(get_db), user=Depends(
 def rollback(jid: int, data: ConfirmIn, db: Session = Depends(get_db), user=Depends(require_permission(PERM))):
     j = db.get(PortJob, jid)
     _guard(db, j, data, user)
-    if j.status not in ("done", "failed", "verify_failed"):
-        raise HTTPException(400, "Only a pushed change can be rolled back")
+    if j.status not in ("done", "failed", "verify_failed", "running") or not portops.was_pushed(j):
+        raise HTTPException(400, "Only a change that reached the device can be rolled back")
+    was = _claim(db, PortJob, j, ("done", "failed", "verify_failed", "running"))
     record_audit(db, user, "PORT_JOB_ROLLBACK", "device", j.device_id, details=f"job {j.id}")
-    portops.run(db, j, user, rollback=True)
+    _run(db, j, user, was, rollback=True)
     return _out(j)

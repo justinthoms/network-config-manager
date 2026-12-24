@@ -8,6 +8,7 @@ from sqlalchemy.orm import Session
 
 from app.api.deps import require_permission
 from app.core.database import get_db
+from app.core.rbac import has_permission
 from app.models.backup import Backup
 from app.models.device import Device
 from app.models.user import User
@@ -73,7 +74,7 @@ def gdrive_callback(code: str | None = None, state: str | None = None, error: st
     try:
         user_id = gdrive.verify_state(state)
         user = db.get(User, user_id)
-        if not user or not user.is_active:
+        if not user or not user.is_active or not has_permission(user.role, "cloud.manage"):
             raise gdrive.DriveError("User not allowed")
         gdrive.exchange_code(db, code)
         record_audit(db, user, "GDRIVE_CONNECT", "cloud", "gdrive",

@@ -106,13 +106,15 @@ def stats(user=Depends(require_permission("files.view"))):
 
 
 @router.get("/view", response_class=PlainTextResponse)
-def view(path: str, masked: bool | None = None, user=Depends(require_permission("files.view"))):
+def view(path: str, masked: bool | None = None, db=Depends(get_db), user=Depends(require_permission("files.view"))):
     target = _resolve(path)
     if not target.is_file():
         raise HTTPException(400, "Not a file")
     if target.stat().st_size > MAX_VIEW_BYTES:
         raise HTTPException(413, "File is too large to preview. Download it instead.")
     text, hidden = redact.for_user(target.read_text(encoding="utf-8", errors="replace"), user, masked)
+    if not hidden:
+        record_audit(db, user, "BACKUP_VIEW", "files", _rel(target), details="with secrets")
     return PlainTextResponse(text, headers={redact.MASK_HEADER: "1" if hidden else "0",
                                             "X-NCM-Can-Reveal": "1" if redact.can_reveal(user) else "0"})
 

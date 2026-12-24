@@ -68,7 +68,12 @@ def init_db():
     try:
         from app.core.security import hash_password
         admin = db.query(User).filter(User.username == settings.default_admin_username).first()
-        if not admin:
+        # Only for a new install, or one that has no usable Super Admin left. Otherwise a deleted
+        # default account would come back with the default password at every restart.
+        has_super = db.query(User).filter(User.role == "super_admin", User.is_active.is_(True)).first() is not None
+        if has_super:
+            pass
+        elif not admin:
             db.add(User(
                 username=settings.default_admin_username,
                 display_name="Administrator",

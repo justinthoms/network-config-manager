@@ -742,7 +742,10 @@ def _work(device_id: int, cmds: list[str], backup_before: bool, backup_after: bo
             r["backup_before"] = pre.get("backup_id")
         out = _send(device, cmds)
         r["output"] = mask_secrets(out)[-6000:]
-        if _ERR.search(out):
+        answer = out
+        for c in cmds:                              # a VLAN or port name such as "failed-link" is not an error
+            answer = answer.replace(c, "")
+        if _ERR.search(answer):
             return {**r, "status": "failed", "error": "The device rejected a command; see the output"}
         if backup_after:
             post = run_backup(device, db)

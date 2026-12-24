@@ -15,6 +15,7 @@ PERMISSIONS = {
     "system.view", "system.update",
     "vlan.view", "vlan.discover", "vlan.plan", "vlan.push", "vlan.manage",
     "ports.change",
+    "api.manage",
 }
 
 ROLE_PERMISSIONS = {
@@ -31,6 +32,7 @@ ROLE_PERMISSIONS = {
         "users.view", "users.create", "users.edit",
         "audit.view", "security.view", "system.view",
         "vlan.view", "vlan.discover",
+        "api.manage",
     },
     "operator": {
         "dashboard.view",

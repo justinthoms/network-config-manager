@@ -284,7 +284,6 @@ def plan(db, device_id: int, op: str, source: str, target: str, source_after: st
 
     s_shut, t_shut = _is_shut(dialect, src), _is_shut(dialect, tgt)
     new_t_shut = s_shut if target_admin == "source" else t_shut
-    cmds = []
     if op == "swap":
         new_s_shut = t_shut if target_admin == "source" else s_shut
         steps = [_clear(vendor, dialect, sname, src), _clear(vendor, dialect, tname, tgt),
@@ -311,7 +310,7 @@ def plan(db, device_id: int, op: str, source: str, target: str, source_after: st
     rb = [_clear(vendor, dialect, sname, after.get(sname, src)) if sname in after else [],
           _clear(vendor, dialect, tname, after.get(tname)),
           _set(vendor, dialect, sname, src, s_shut), _set(vendor, dialect, tname, tgt, t_shut)]
-    if not (src or {}).get("lines") and not (src or {}).get("vlans") and sname not in after:
+    if sname not in after_shut:              # a copy that left the source alone: so does its rollback
         rb[2] = []
     rb = [s for s in rb if s]
 
@@ -385,7 +384,8 @@ def _push(device, steps) -> tuple[str, str | None]:
                 else:
                     o = conn.send_config_set([c], read_timeout=90, cmd_verify=False, exit_config_mode=False, enter_config_mode=False)
                 out += o if o.endswith("\n") else o + "\n"
-                if _ERR.search(o):
+                # not the echoed command: a description such as "failed-link" is not an error
+                if _ERR.search(o.replace(c if isinstance(c, str) else c[1], "")):
                     err = f"The device rejected a command in step {i}: {c if isinstance(c, str) else c[1]}"
                     break
             if err:
@@ -418,7 +418,15 @@ def _ports_now(db, device, backup_id):
     return port_blocks(device.vendor, _read(b) or "") if b else None
 
 
-def run(db, job, user, rollback=False) -> dict:
+def was_pushed(job) -> bool:
+    """Did the push reach the device? If not there is nothing to roll back."""
+    r = json.loads(job.results or "{}").get("push")
+    if not r:
+        return job.status == "running"
+    return bool(r.get("pushed", "output" in r or r.get("status") != "failed"))
+
+
+def run(db, job, user, rollback=False, was: str | None = None) -> dict:
     """Push (or roll back) a previewed port job. Backup before, check, push, save, backup after, verify."""
     from app.services.ai_review import mask_secrets
     from app.services.audit import record_audit
@@ -426,7 +434,10 @@ def run(db, job, user, rollback=False) -> dict:
     from app.services.vlanops import _require_super_admin
     _require_super_admin(user)
     p = json.loads(job.preview)
+    was = was or job.status
     device = db.get(Device, job.device_id)
+    if device is None or (device.vendor or "").lower() != p["device"]["vendor"]:
+        raise PortError("The device of this plan was deleted or changed vendor")
     dialect = p["device"]["dialect"]
     res = {"at": utcnow().isoformat()}
     pre = run_backup(device, db)
@@ -440,8 +451,15 @@ def run(db, job, user, rollback=False) -> dict:
                        if list(_norm(dialect, now.get(k))[0]) != list(exp[0]) or _norm(dialect, now.get(k))[1] != exp[1]]
             if changed:
                 res.update(status="failed", error="The ports changed on the device since the preview, so nothing was pushed. Make a new preview.")
+        elif was == "done":
+            changed = [k for k, exp in p["_expect_after"].items()
+                       if set(_norm(dialect, now.get(k))[0]) != set(exp[0])]
+            if changed:
+                res.update(status="failed", error="These ports were changed again after the push, and the rollback would undo "
+                                                  "that too, so nothing was pushed. Make a new plan instead.")
         if "status" not in res:
             try:
+                res["pushed"] = True               # from here on the device may have been changed
                 out, err = _push(device, p["_rollback"] if rollback else p["_steps"])
                 res["output"] = mask_secrets(out)[-8000:]
                 if err:
@@ -451,7 +469,10 @@ def run(db, job, user, rollback=False) -> dict:
                     post = run_backup(device, db)
                     res["backup_after"] = post.get("backup_id")
                     res["status"] = "ok"
-                    if not rollback and post.get("success"):
+                    if not rollback and not post.get("success"):
+                        res.update(status="verify_failed", error="The change was pushed and saved, but the backup after it "
+                                                                 "failed, so the ports could not be checked.")
+                    elif not rollback:
                         now = _ports_now(db, device, post.get("backup_id")) or {}
                         bad = [k for k, exp in p["_expect_after"].items()
                                if set(_norm(dialect, now.get(k))[0]) != set(exp[0])]
@@ -464,6 +485,7 @@ def run(db, job, user, rollback=False) -> dict:
     results["rollback" if rollback else "push"] = res
     job.results = json.dumps(results)
     if rollback:
+        job.status = was if was != "running" else "failed"
         if res["status"] == "ok":
             job.status, job.rolled_back_at = "rolled_back", utcnow()
     else:

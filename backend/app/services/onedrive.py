@@ -380,7 +380,13 @@ def item_info(db, item_id: str) -> dict:
     resp = _request(db, "GET", f"{GRAPH}/me/drive/items/{quote(item_id, safe='')}",
                     params={"$select": "id,name,size,webUrl,parentReference,createdDateTime"})
     _raise_for(resp, "File lookup")
-    return resp.json()
+    info = resp.json()
+    # the Microsoft permission covers the whole drive; NCM serves only its own folder
+    from urllib.parse import unquote
+    path = unquote((info.get("parentReference") or {}).get("path") or "") + "/"
+    if f"/root:/{_safe(root_folder_name(db))}/" not in path:
+        raise OneDriveError("This file is not in the NCM backup folder")
+    return info
 
 
 def download(db, item_id: str) -> tuple[bytes, str]:

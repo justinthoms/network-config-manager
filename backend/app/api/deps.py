@@ -3,7 +3,7 @@
 
 from fastapi import Depends, HTTPException, Request
 from fastapi.security import OAuth2PasswordBearer
-from jose import jwt, JWTError
+import jwt
 from sqlalchemy.orm import Session
 from app.core.database import get_db
 from app.core.config import settings
@@ -17,6 +17,10 @@ oauth2_scheme = OAuth2PasswordBearer(tokenUrl="/api/auth/login")
 _PASSWORD_CHANGE_ALLOWED = {("GET", "/api/auth/me"), ("PATCH", "/api/auth/me"), ("POST", "/api/auth/logout-all")}
 
 
+_TWO_STEP_ALLOWED = _PASSWORD_CHANGE_ALLOWED | {("GET", "/api/auth/2fa"), ("POST", "/api/auth/2fa/setup"),
+                                                 ("POST", "/api/auth/2fa/enable")}
+
+
 def current_user(request: Request, token: str = Depends(oauth2_scheme), db: Session = Depends(get_db)):
     try:
         payload = jwt.decode(token, settings.secret_key, algorithms=[ALGORITHM])
@@ -24,7 +28,7 @@ def current_user(request: Request, token: str = Depends(oauth2_scheme), db: Sess
         # typ is required: other JWTs signed with the same key (e.g. OAuth state) are not sign-in tokens
         if not username or payload.get("typ") != "access":
             raise HTTPException(401, "Invalid token")
-    except JWTError:
+    except jwt.PyJWTError:
         raise HTTPException(401, "Invalid or expired token")
     user = db.query(User).filter(User.username == username).first()
     if not user or not user.is_active:
@@ -33,6 +37,10 @@ def current_user(request: Request, token: str = Depends(oauth2_scheme), db: Sess
         raise HTTPException(401, "Session ended. Sign in again.")
     if user.must_change_password and (request.method, request.url.path.rstrip("/")) not in _PASSWORD_CHANGE_ALLOWED:
         raise HTTPException(403, "password_change_required")
+    if not user.totp_enabled_at and (request.method, request.url.path.rstrip("/")) not in _TWO_STEP_ALLOWED:
+        from app.services import twofactor
+        if twofactor.required_for(db, user):
+            raise HTTPException(403, "two_step_required")
     return user
 
 

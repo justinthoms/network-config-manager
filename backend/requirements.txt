@@ -1,17 +1,21 @@
 # Copyright (c) 2026 Justin Thomas. Licensed under the MIT License (see LICENSE).
 # Network Config Manager™ and NCM™ are trademarks of Justin Thomas.
 
-fastapi==0.116.1
-uvicorn[standard]==0.35.0
+fastapi==0.162.5
+starlette==1.7.0
+uvicorn[standard]==0.54.0
 sqlalchemy==2.0.43
 pydantic-settings==2.10.1
-python-jose[cryptography]==3.5.0
+pyjwt==2.15.1
 bcrypt==4.3.0
-python-multipart==0.0.20
+python-multipart==0.0.32
 netmiko==4.6.0
+# Paramiko 5 removed SHA-1 key exchange and ssh-rsa, which older switches still need. 4.0 offers them last.
+paramiko==4.0.0
 psycopg[binary]==3.2.9
-cryptography==45.0.6
+cryptography==51.0.1
 APScheduler==3.11.0
 httpx==0.28.1
 alembic==1.16.4
 psutil==7.0.0
+segno==1.6.6
