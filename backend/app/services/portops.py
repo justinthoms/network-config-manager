@@ -122,14 +122,14 @@ def _text(db, device):
 def ports(db, device) -> dict:
     """Ports of a device with their configuration, for the picker."""
     from app.services.ai_review import mask_secrets
-    from app.services.vlanops import neighbor_index
+    from app.services.vlanops import neighbors_by_device
     b, text = _text(db, device)
     vendor = (device.vendor or "").lower()
     if vendor not in SUPPORTED:
         return {"supported": False, "ports": [], "backup_at": None}
     blocks = port_blocks(vendor, text or "")
     parsed = {p["key"]: p for p in parse_config(vendor, text or "").get("ports", [])}
-    nb = neighbor_index(db).get(device.id, {}) if text else {}
+    nb = neighbors_by_device(db).get(device.id, {}) if text else {}
     out = []
     for key, p in parsed.items():
         if LAG.match(p["name"]):
@@ -217,7 +217,7 @@ SOURCE_AFTER = ("keep", "shutdown", "clear", "clear_shutdown")
 def plan(db, device_id: int, op: str, source: str, target: str, source_after: str = "keep",
          target_admin: str = "source") -> dict:
     from app.services.ai_review import mask_secrets
-    from app.services.vlanops import neighbor_index
+    from app.services.vlanops import neighbors_by_device
     device = db.get(Device, device_id)
     if not device:
         raise PortError("Device not found")
@@ -272,7 +272,7 @@ def plan(db, device_id: int, op: str, source: str, target: str, source_after: st
         chk("warn", f"{sname} and {tname} are different port types. Speed, duplex or media lines may not apply to the other port.")
     if op in ("copy",) and any(IP_LINE.match(l.strip()) for l in (src or {}).get("lines", [])):
         chk("error", f"{sname} has an IP address, and the same address cannot be on two ports. Use Move instead.")
-    nb = neighbor_index(db).get(device.id, {})
+    nb = neighbors_by_device(db).get(device.id, {})
     if op != "swap" and nb.get(tk):
         chk("warn", f"{tname} is connected to {nb[tk]['name']} ({nb[tk].get('port', '')}) right now. Its configuration will be replaced.")
     if op != "swap" and tgt and _norm(dialect, tgt)[0]:

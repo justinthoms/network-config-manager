@@ -141,6 +141,14 @@ def neighbor_index(db) -> dict:
     return idx
 
 
+def neighbors_by_device(db) -> dict:
+    """{device_id: {port_key: {"name", "port"}}}: the same links, for looking up one device's ports."""
+    out = {}
+    for (did, key), n in neighbor_index(db).items():
+        out.setdefault(did, {})[key] = {"name": n["hostname"], "port": n["port"]}
+    return out
+
+
 def net_summary(f: dict) -> dict:
     st, mp = f["stp"], f["mpls"]
     reg = st.get("region") or {}
