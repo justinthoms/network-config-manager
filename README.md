@@ -56,8 +56,10 @@
 | <img src="docs/screenshots/port-move.png" alt="Port move: both ports before and after, and the commands"> | <img src="docs/screenshots/ai-review.png" alt="AI review of a change: risk, findings and recommendations"> |
 | **Unsaved changes** | **Vulnerabilities** |
 | <img src="docs/screenshots/unsaved.png" alt="Unsaved changes: devices not saved, and who edited them last"> | <img src="docs/screenshots/vulnerabilities.png" alt="Vulnerabilities per software version, and end of support"> |
-| **Two-step sign-in** | **API keys** |
-| <img src="docs/screenshots/two-step.png" alt="Two-step sign-in setup with a QR code"> | <img src="docs/screenshots/api-keys.png" alt="API keys page with the routes and examples"> |
+| **Telegram alerts** | **Two-step sign-in** |
+| <img src="docs/screenshots/alerts.png" alt="Telegram alert settings"> | <img src="docs/screenshots/two-step.png" alt="Two-step sign-in setup with a QR code"> |
+| **API keys** | |
+| <img src="docs/screenshots/api-keys.png" alt="API keys page with the routes and examples"> | |
 
 ### Looks
 

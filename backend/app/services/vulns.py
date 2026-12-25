@@ -123,8 +123,10 @@ def parse_cve(c: dict) -> dict:
             score, sev = d.get("baseScore"), d.get("baseSeverity") or ms[0].get("baseSeverity")
             break
     text = next((d.get("value", "") for d in c.get("descriptions") or [] if d.get("lang") == "en"), "")
-    return {"id": c.get("id"), "score": score, "severity": (sev or "").upper() or None, "exploited": bool(c.get("cisaExploitAdd")),
-            "published": (c.get("published") or "")[:10], "text": " ".join(text.split())[:320]}
+    sev = str(sev or "").upper()
+    return {"id": str(c.get("id") or "")[:40], "score": score if isinstance(score, (int, float)) else None,
+            "severity": sev if sev in _SEV else None, "exploited": bool(c.get("cisaExploitAdd")),
+            "published": str(c.get("published") or "")[:10], "text": " ".join(text.split())[:320]}
 
 
 def fetch_cves(client, name: str, key: str | None, pause=None) -> dict:

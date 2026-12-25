@@ -30,14 +30,15 @@ def _ip(request: Request) -> str | None:
 def login(data: LoginRequest, request: Request, db: Session = Depends(get_db)):
     source = _ip(request)
     name = (data.username or "").strip()
-    wait = login_limiter.locked_for(name, source)
-    if wait:
-        record_audit(db, None, "LOGIN", "auth", name[:100], "BLOCKED", "Too many failed sign-ins", source)
-        raise HTTPException(429, f"Too many failed sign-ins. Try again in {math.ceil(wait / 60)} minute(s).")
     user = db.query(User).filter(User.username == name).first()
+    wait = login_limiter.attempt(name, source, known=bool(user and source and user.last_login_ip == source))
+    if wait:
+        if login_limiter.tell(source):
+            record_audit(db, None, "LOGIN", "auth", name[:100], "BLOCKED", "Too many failed sign-ins (noted once a minute)", source)
+        raise HTTPException(429, f"Too many failed sign-ins. Try again in {math.ceil(wait / 60)} minute(s).")
     ok = verify_password(data.password, user.password_hash if user else None)
     if not user or not user.is_active or not ok:
-        locked = login_limiter.failed(name, source)
+        locked = login_limiter.just_locked(name)
         record_audit(db, user, "LOGIN", "auth", name[:100], "FAILED",
                      "Invalid credentials or inactive user"
                      + (f"; locked for {settings.login_lockout_minutes} min" if locked else ""), source)
@@ -46,14 +47,15 @@ def login(data: LoginRequest, request: Request, db: Session = Depends(get_db)):
     if twofactor.enabled(user):
         if not (data.code or "").strip():
             # not a sign-in yet: earlier failures keep counting, so codes cannot be tried without limit
+            login_limiter.undo(name, source)
             raise HTTPException(401, "code_required")
         second = twofactor.verify(db, user, data.code)
         if not second:
-            locked = login_limiter.failed(name, source)
+            locked = login_limiter.just_locked(name)
             record_audit(db, user, "LOGIN", "auth", name[:100], "FAILED", "wrong two-step code"
                          + (f"; locked for {settings.login_lockout_minutes} min" if locked else ""), source)
             raise HTTPException(401, "Wrong or already used code")
-    login_limiter.success(name)
+    login_limiter.success(name, source)
     if password_problem(data.password, user.username):
         user.must_change_password = True
     if needs_rehash(user.password_hash):
@@ -103,9 +105,8 @@ def update_me(data: ProfileIn, request: Request, db: Session = Depends(get_db),
         u.email = data.email.strip() or None
     new_token = None
     if data.new_password:
-        if not data.current_password or not verify_password(data.current_password, u.password_hash):
-            record_audit(db, u, "PASSWORD_CHANGE", "user", u.id, "FAILED", "wrong current password", _ip(request))
-            raise HTTPException(400, "Current password is wrong")
+        # counted like a sign-in: a stolen session must not be able to guess the password
+        _confirm(db, request, u, "PASSWORD_CHANGE", password=data.current_password or "", wrong="Current password is wrong")
         problem = password_problem(data.new_password, u.username)
         if problem:
             raise HTTPException(400, problem)
@@ -148,21 +149,21 @@ class BothIn(PasswordIn, CodeIn):
     pass
 
 
-def _confirm(db, request, u, action, password=None, code=None):
+def _confirm(db, request, u, action, password=None, code=None, wrong="Your password is not correct"):
     """Password and/or code again, counted by the same lockout as sign-ins."""
     ip = _ip(request)
-    wait = login_limiter.locked_for(u.username, ip)
+    wait = login_limiter.attempt(u.username, ip, known=bool(ip and u.last_login_ip == ip))
     if wait:
         raise HTTPException(429, f"Too many failed attempts. Try again in {math.ceil(wait / 60)} minute(s).")
     problem = None
     if password is not None and not verify_password(password, u.password_hash):
-        problem = "Your password is not correct"
+        problem = wrong
     elif code is not None and not twofactor.verify(db, u, code):
         problem = "Wrong or already used code"
     if problem:
-        login_limiter.failed(u.username, ip)
         record_audit(db, u, action, "user", u.id, "FAILED", problem, ip)
         raise HTTPException(400, problem)
+    login_limiter.undo(u.username, ip)
 
 
 @router.get("/2fa")

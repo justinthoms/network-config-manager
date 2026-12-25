@@ -20,6 +20,7 @@ from __future__ import annotations
 import json
 import logging
 import re
+from collections import Counter
 from difflib import SequenceMatcher
 
 logger = logging.getLogger("ncm.configstate")
@@ -85,7 +86,7 @@ def _lines(text: str) -> list[str]:
             if not line or line[0].isspace() or line.strip() in ("quit", "!"):
                 continue
             cert = False
-        if not _NOISE.match(line):
+        if len(line) > 1000 or not _NOISE.match(line):
             out.append(line)
     return out
 
@@ -95,6 +96,19 @@ def compare(saved: str, running: str) -> tuple[int, list[str]]:
     a, b = _lines(saved), _lines(running)
     if a == b:
         return 0, []
+    i = 0                                      # the same lines at both ends need no comparison
+    while i < min(len(a), len(b)) and a[i] == b[i]:
+        i += 1
+    j = 0
+    while j < min(len(a), len(b)) - i and a[-1 - j] == b[-1 - j]:
+        j += 1
+    while i and b[i - 1][:1].isspace():        # keep the section heading above the first difference
+        i -= 1
+    i = max(0, i - 1)
+    a, b = a[i:len(a) - j], b[i:len(b) - j]
+    if len(a) * len(b) > 25_000_000:           # very different and very long: count, do not align
+        only_a, only_b = Counter(a) - Counter(b), Counter(b) - Counter(a)
+        return (only_a + only_b).total(), ["- " + x for x in only_a.elements()] + ["+ " + x for x in only_b.elements()]
     out, n, section = [], 0, None
     for tag, i1, i2, j1, j2 in SequenceMatcher(None, a, b, autojunk=False).get_opcodes():
         if tag == "equal":
@@ -119,7 +133,8 @@ def _masked(diff: list[str]) -> list[str]:
 
 def last_edit(vendor: str, running: str) -> dict:
     rx = _EDIT.get(vendor)
-    m = rx.search((running or "")[:6000]) if rx else None
+    head = "\n".join(x[:200] for x in (running or "")[:6000].splitlines()) if rx else ""
+    m = rx.search(head) if rx else None
     return {"at": m.group("at").strip()[:60], "by": (m.group("by") or "")[:60] or None} if m else {}
 
 
@@ -132,7 +147,7 @@ def read(conn, vendor: str, running: str) -> dict:
         if vendor in ALWAYS_SAVED:
             out["unsaved"] = False
         if vendor in COMMITS:
-            m = _COMMIT.search(conn.send_command(COMMITS[vendor], read_timeout=30) or "")
+            m = _COMMIT.search("\n".join(x[:200] for x in (conn.send_command(COMMITS[vendor], read_timeout=30) or "")[:4000].splitlines()))
             if m:
                 out.update(at=m.group("at").strip()[:60], by=m.group("by")[:60])
         elif vendor in ASK:

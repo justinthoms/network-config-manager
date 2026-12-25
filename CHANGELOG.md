@@ -21,6 +21,16 @@
   - Huawei, H3C, Nokia, ZTE and others are shown as "not covered", not as safe.
 - New columns `backups.state`, `devices.host_keys` and `devices.host_key_new` (migrations 0008 and 0009).
 
+**Security** (review of attacks from outside, without an account)
+- Large requests are refused before they are read: 64 KB without a login, 2 MB with one. Before, one request could fill the server's memory.
+- The sign-in limit also holds for attempts sent at the same moment. Before, about 40 passwords could be tried instead of 5. An IPv6 network (/64) counts as one address.
+- A stranger can no longer keep a user locked out by failing on purpose: the address the user last signed in from is counted on its own.
+- Blocked sign-ins are written to the audit log once a minute per address, so they cannot fill the database.
+- Changing the password counts wrong current passwords like failed sign-ins.
+- CSV exports of devices and config search write cells that start with `=`, `+`, `-` or `@` as text.
+- Upgrades are downloaded over HTTPS only, unless a plain HTTP mirror is configured in `.env`.
+- New tests: every route must ask for a login, and the attacks above.
+
 **Fixed**
 - Two backups of one device in the same second no longer write to the same file.
 

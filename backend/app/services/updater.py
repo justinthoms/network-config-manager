@@ -117,10 +117,11 @@ def _api(path: str) -> str:
 
 
 def _allowed_host(url: str) -> bool:
-    host = (urlparse(url).hostname or "").lower()
-    return url.startswith(("https://", "http://")) and host in {
-        (urlparse(settings.update_api_url).hostname or "").lower(), "codeload.github.com", "github.com",
-        "api.github.com"}
+    u, mirror = urlparse(url), urlparse(settings.update_api_url)
+    host = (u.hostname or "").lower()
+    if u.scheme != "https":                    # plain http only for a mirror that was configured that way
+        return u.scheme == "http" == mirror.scheme and bool(host) and host == (mirror.hostname or "").lower()
+    return host in {(mirror.hostname or "").lower(), "codeload.github.com", "github.com", "api.github.com"}
 
 
 def fetch_releases() -> list[dict]:

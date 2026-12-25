@@ -8,6 +8,7 @@ from fastapi.responses import HTMLResponse
 from fastapi.staticfiles import StaticFiles
 from pathlib import Path
 
+from app.core.limits import BodyLimit
 from app.core.database import init_db, startup_lock
 from app.api.alerts import router as alerts_router
 from app.api.auth import router as auth_router
@@ -89,6 +90,8 @@ async def security_headers(request, call_next):
     if proto == "https":
         h.setdefault("Strict-Transport-Security", "max-age=31536000; includeSubDomains")
     return response
+
+app.add_middleware(BodyLimit)      # added last, so it runs first
 
 BASE_DIR = Path(__file__).resolve().parent
 WEB_DIR = BASE_DIR / "web"

@@ -2052,7 +2052,7 @@ async function showCves(key) {
     const d = await apiJSON('/api/inventory/vulns/' + key), g = S.vuln.software.find(x => x.key === key);
     const cls = s => s === 'CRITICAL' ? 'bad' : s === 'HIGH' ? 'warn' : 'plain';
     infoModal(`${VENDOR_NAMES[g.vendor] || g.vendor} ${g.version}: ${d.total} known`, `<p class="muted" style="margin:0">On ${esc(g.devices.join(', '))}. Flaws used in attacks come first, then the highest score.${d.total > d.cves.length ? ` The first ${d.cves.length} are shown.` : ''}</p>
-      <div style="max-height:60vh;overflow:auto;margin-top:8px">${d.cves.map(c => `<div class="cve"><div class="h"><a class="mono-sm" href="https://nvd.nist.gov/vuln/detail/${encodeURIComponent(c.id)}" target="_blank" rel="noopener"><b>${esc(c.id)}</b></a>${c.exploited ? '<span class="pill bad">used in attacks</span>' : ''}<span class="pill ${cls(c.severity)}">${c.score ?? '—'} ${esc((c.severity || 'not scored').toLowerCase())}</span><span class="muted" style="margin-left:auto;font-size:.8rem">${esc(c.published)}</span></div><p>${esc(c.text)}</p></div>`).join('')}</div>`);
+      <div style="max-height:60vh;overflow:auto;margin-top:8px">${d.cves.map(c => `<div class="cve"><div class="h"><a class="mono-sm" href="https://nvd.nist.gov/vuln/detail/${encodeURIComponent(c.id)}" target="_blank" rel="noopener"><b>${esc(c.id)}</b></a>${c.exploited ? '<span class="pill bad">used in attacks</span>' : ''}<span class="pill ${cls(c.severity)}">${esc(c.score ?? '—')} ${esc((c.severity || 'not scored').toLowerCase())}</span><span class="muted" style="margin-left:auto;font-size:.8rem">${esc(c.published)}</span></div><p>${esc(c.text)}</p></div>`).join('')}</div>`);
   } catch (e) { toast(e.message, 'err'); }
 }
 
@@ -2469,7 +2469,7 @@ async function backupDevice(id, btn) {
 }
 
 // ───────────── csv ─────────────
-const csvEscape = v => { const s = String(v ?? ''); return /[",\n\r]/.test(s) ? '"' + s.replace(/"/g,'""') + '"' : s; };
+const csvEscape = v => { let s = String(v ?? ''); if (/^\s*[=+\-@]|^[\t\r]/.test(s)) s = "'" + s; /* text, not a formula, in Excel */ return /[",\n\r]/.test(s) ? '"' + s.replace(/"/g,'""') + '"' : s; };
 function exportCSV() {
   const h = ['hostname','management_ip','vendor','model','username','ssh_port','site','enabled'];
   saveBlob('\ufeff' + [h.join(','), ...S.devices.map(d => h.map(k => csvEscape(d[k])).join(','))].join('\r\n'),
@@ -2712,7 +2712,7 @@ async function runConfigSearch() {
 function openSearchHit(id, host, line) { $('viewerFind').value = ''; viewBackup(id, host, line); }
 function exportConfigSearch() {
   const r = S.cs; if (!r?.results?.length) return toast('Nothing to export yet', 'err');
-  const q = v => `"${String(v ?? '').replace(/"/g, '""')}"`;
+  const q = v => { const t = String(v ?? ''); return `"${/^\s*[=+\-@]/.test(t) ? "'" : ''}${t.replace(/"/g, '""')}"`; };
   const rows = [['device', 'site', 'backup_id', 'line', 'section', 'text'].join(',')];
   r.results.forEach(d => d.hits.forEach(h => rows.push([d.hostname, d.site, d.backup_id, h.line, h.section, h.text].map(q).join(','))));
   saveBlob(rows.join('\n') + '\n', `config-search-${r.query.replace(/[^\w.-]+/g, '_').slice(0, 40)}.csv`, 'text/csv');
@@ -4166,7 +4166,7 @@ function renderAI(r) {
     const sc = res.score ?? 0, col = sc >= 80 ? 'var(--link)' : sc >= 60 ? 'var(--act)' : 'var(--fault)', R = 40, C = 2 * Math.PI * R;
     head = `<div class="ai-head"><svg width="100" height="100" viewBox="0 0 100 100" style="flex:none"><circle cx="50" cy="50" r="${R}" fill="none" stroke="var(--line)" stroke-width="9"/>
         <circle cx="50" cy="50" r="${R}" fill="none" stroke="${col}" stroke-width="9" stroke-linecap="round" stroke-dasharray="${(C * sc / 100).toFixed(1)} ${C.toFixed(1)}" transform="rotate(-90 50 50)"/>
-        <text x="50" y="50" text-anchor="middle" font-size="24" font-weight="700" fill="var(--text)" font-family="var(--sans)">${res.score ?? '—'}</text><text x="50" y="66" text-anchor="middle" font-size="10" fill="var(--muted)" font-family="var(--sans)">of 100</text></svg>
+        <text x="50" y="50" text-anchor="middle" font-size="24" font-weight="700" fill="var(--text)" font-family="var(--sans)">${esc(res.score ?? '—')}</text><text x="50" y="66" text-anchor="middle" font-size="10" fill="var(--muted)" font-family="var(--sans)">of 100</text></svg>
       <div style="flex:1;min-width:260px"><h2>Configuration of backup #${r.backup_b}</h2><p>${esc(res.summary || '')}</p></div></div>`;
   }
   const notes = [res.truncated ? 'The configuration was too long and was shortened before sending, so some parts were not checked.' : '',
