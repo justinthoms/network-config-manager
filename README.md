@@ -34,11 +34,13 @@
 **Working with it**
 - 🤖 **AI review (optional)**: rates changes, scores configurations and answers questions, with your own provider or a local Ollama. Passwords and keys are masked first.
 - 🔌 **Read-only API** for a NOC dashboard, Zabbix or scripts
+- 🔔 **Telegram alerts** for failed backups, changes and device problems
 - 🎨 **Six looks**, chosen by each user
 - ⬆️ **In-app upgrades** with rollback
 
 **Security**
 - 🔐 **Two-step sign-in** with an authenticator app, which can be required for admins or everyone
+- 🔏 **SSH host key check** before a password is sent to a device
 - Roles, encrypted device passwords, sign-in lockout, idle sign-out, an audit log, and a Security page that checks the server
 
 ## Screenshots
@@ -119,7 +121,7 @@ Settings are in `backend/.env`; restart NCM after a change. Every setting is exp
 | `UPDATE_CHECK_ENABLED` | `true` | Look for new versions on GitHub |
 | `TELEMETRY_ENABLED` | `true` | Once a day, sends the NCM version, the **server's hostname** and a random ID to the author. No device data, users or passwords. `false` turns it off, and so does the switch on the Security page. |
 
-The vulnerability check is off until an Admin turns it on (**Vulnerabilities** page). It then sends only product names and versions to `services.nvd.nist.gov` and `endoflife.date`.
+The vulnerability check is off until an Admin turns it on (**Vulnerabilities** page). It then sends only product names and versions to `services.nvd.nist.gov` and `endoflife.date`. Telegram alerts are also off until an Admin sets them up; they use `api.telegram.org`.
 
 Make an encryption key by hand:
 
@@ -251,7 +253,7 @@ Both are **beta**. Port changes are tested against a simulated Cisco switch, not
 | View dashboards, devices, backups, health | ✓ | ✓ | ✓ | ✓ |
 | Run backups, health checks, edit devices | ✓ | ✓ | ✓ | |
 | Download configs with secrets | ✓ | ✓ | ✓ | |
-| Manage users, cloud, AI, API keys, bulk login change | ✓ | ✓* | | |
+| Manage users, cloud, AI, API keys, alerts, bulk login change, SSH keys of devices | ✓ | ✓* | | |
 | Upgrade NCM, require two-step sign-in, set the default look | ✓ | | | |
 | View the VLAN map, discover links (LLDP) | ✓ | ✓ | ✓ | view |
 | **Change device configuration** (pass VLANs, move / copy / swap ports, roll back, turn LLDP on) | ✓ | | | |

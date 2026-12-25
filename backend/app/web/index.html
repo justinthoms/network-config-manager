@@ -863,6 +863,7 @@ pre.code .mask{background:var(--fault-soft);color:var(--fault);border-radius:4px
   <symbol id="i-play" viewBox="0 0 24 24"><path d="M7 4l13 8-13 8z"/></symbol>
   <symbol id="i-key" viewBox="0 0 24 24"><circle cx="7.5" cy="15.5" r="4.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M10.7 12.3 20 3m-4 4 3 3m-5-1 2 2" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></symbol>
 <symbol id="i-swap" viewBox="0 0 24 24"><path d="M4 8h14l-4-4M20 16H6l4 4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+<symbol id="i-bell" viewBox="0 0 24 24"><path d="M6 16V11a6 6 0 0 1 12 0v5l2 2H4z"/><path d="M10 21h4"/></symbol>
 <symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 3l8 3v6c0 4.5-3.4 8.3-8 9-4.6-.7-8-4.5-8-9V6z"/><path d="M9 12l2 2 4-4"/></symbol>
   <symbol id="i-pulse" viewBox="0 0 24 24"><path d="M3 12h4l3-8 4 16 3-8h4"/></symbol>
   <symbol id="i-plug" viewBox="0 0 24 24"><path d="M9 3v5M15 3v5M6 8h12v3a6 6 0 0 1-12 0zM12 17v4"/></symbol>
@@ -933,6 +934,7 @@ pre.code .mask{background:var(--fault-soft);color:var(--fault);border-radius:4px
       <div class="nav-g"><h2>Automation</h2>
       <button data-page="schedules" data-permission="schedules.view" title="Schedules"><svg class="ico" aria-hidden="true"><use href="#i-clock"/></svg><span class="tx">Schedules</span></button>
       <button data-page="cloud" data-permission="cloud.view" title="Cloud copies"><svg class="ico" aria-hidden="true"><use href="#i-cloud"/></svg><span class="tx">Cloud copies</span></button>
+      <button data-page="alerts" data-permission="alerts.manage" title="Telegram alerts"><svg class="ico" aria-hidden="true"><use href="#i-bell"/></svg><span class="tx">Alerts</span></button>
       </div>
       <div class="nav-g"><h2>Assistant</h2>
       <button data-page="ai" data-permission="ai.view" title="AI review"><svg class="ico" aria-hidden="true"><use href="#i-ai"/></svg><span class="tx">AI review</span></button>
@@ -1127,6 +1129,12 @@ pre.code .mask{background:var(--fault-soft);color:var(--fault);border-radius:4px
         <div class="page-head"><div><h1>Cloud backup</h1><p>Keep an off-site copy of every configuration backup in Google Drive, OneDrive, or both.</p></div>
           <div class="seg cloud-seg" id="cloudTab"><button class="on" data-v="gdrive"><svg class="ico"><use href="#i-gdrive"/></svg>Google Drive<i class="dot" id="gdDot"></i></button><button data-v="onedrive"><svg class="ico"><use href="#i-onedrive"/></svg>OneDrive<i class="dot" id="odDot"></i></button></div></div>
         <div id="cloudBody"><div class="panel"><div class="panel-body"><div class="skel" style="width:40%"></div></div></div></div>
+      </section>
+
+      <!-- ALERTS -->
+      <section id="page-alerts" class="page">
+        <div class="page-head"><div><h1>Alerts</h1><p>Get a Telegram message when a backup fails, a configuration changes or a device has a problem.</p></div></div>
+        <div id="alBody"><div class="panel"><div class="panel-body"><div class="skel"></div></div></div></div>
       </section>
 
       <!-- USERS -->
@@ -1609,9 +1617,9 @@ $('loginForm').onsubmit = e => { e.preventDefault(); login(); };
 
 // ───────────── navigation ─────────────
 const TITLES = { dashboard:'Overview', devices:'Devices', backups:'Backups', diff:'Config changes', search:'Config search', files:'File browser',
-  schedules:'Schedules', health:'Device health', cloud:'Cloud backup', ai:'AI review', profile:'My profile', users:'Users', audit:'Audit log', security:'Security', updates:'Updates', roadmap:'Roadmap', vlans:'VLANs', inventory:'Inventory', apikeys:'API keys' };
+  schedules:'Schedules', health:'Device health', cloud:'Cloud backup', ai:'AI review', profile:'My profile', users:'Users', audit:'Audit log', security:'Security', updates:'Updates', roadmap:'Roadmap', vlans:'VLANs', inventory:'Inventory', apikeys:'API keys', alerts:'Alerts' };
 const PAGE_PERM = { devices:'devices.view', backups:'backups.view', search:'backups.view', diff:'backups.diff', files:'files.view',
-  schedules:'schedules.view', health:'health.view', cloud:'cloud.view', ai:'ai.view', users:'users.view', audit:'audit.view', security:'security.view', updates:'system.view', vlans:'vlan.view', inventory:'devices.view', apikeys:'api.manage' };
+  schedules:'schedules.view', health:'health.view', cloud:'cloud.view', ai:'ai.view', users:'users.view', audit:'audit.view', security:'security.view', updates:'system.view', vlans:'vlan.view', inventory:'devices.view', apikeys:'api.manage', alerts:'alerts.manage' };
 document.querySelectorAll('#nav button[data-page], #userMenu button[data-page]').forEach(b => b.onclick = () => { $('userMenu').classList.add('hidden'); openNav(b); });
 function openNav(b) {
   if (b.dataset.page === 'inventory') S.inv.tab = b.dataset.tab || 'hw';
@@ -1662,6 +1670,7 @@ function refreshCurrent(fromNav) {
   if (n === 'health') { loadHealth(); loadServer(); }
   if (n === 'inventory') invTab(S.inv.tab);
   if (n === 'apikeys') loadApiKeys();
+  if (n === 'alerts') loadAlerts();
   if (n === 'users') loadUsers();
   if (n === 'audit') loadAudit();
   if (n === 'security') loadSecurity();
@@ -1679,6 +1688,8 @@ async function bootData() {
     can('cloud.view') ? apiJSON('/api/cloud/onedrive/status').then(c => S.onedrive = c).catch(() => {}) : null,
     can('ai.view') ? apiJSON('/api/ai/status').then(a => S.ai = a).catch(() => {}) : null,
     can('health.view') ? apiJSON('/api/health/status').then(h => { S.health = h; healthBadge(); }).catch(() => {}) : null]);
+  const hk = (S.devices || []).filter(d => d.host_key === 'changed');
+  if (hk.length) toast(`SSH key changed on ${hk.slice(0, 3).map(d => d.hostname).join(', ')}${hk.length > 3 ? ' and more' : ''}. See Devices.`, 'err');
   updateChatFab();
   fillDeviceSelects();
   loadVersion(); savedBadge();
@@ -1880,6 +1891,68 @@ function invTab(t) {
   $('invTitle').textContent = INV_TABS[t][1]; $('invSub').textContent = INV_TABS[t][2]; document.title = INV_TABS[t][1] + ' - NCM';
   if (t === 'find') { loadFind(); setTimeout(() => $('fdQ')?.focus(), 50); }
   else if (t === 'saved') loadSaved(); else if (t === 'vuln') loadVuln(); else loadInventory();
+}
+
+// ── SSH host keys ──
+async function openHostKey(id) {
+  try {
+    const d = await apiJSON(`/api/devices/${id}/host-key`), adm = can('devices.credentials');
+    const row = k => `<div class="cve"><div class="h"><b>${esc(k.type)}</b><span class="muted" style="margin-left:auto;font-size:.8rem">${k.seen_at ? 'seen ' + esc(ago(k.seen_at)) : 'trusted ' + esc(ago(k.added_at)) + (k.by ? ' by ' + esc(k.by) : ', first login')}</span></div><div class="mono-sm" style="overflow-wrap:anywhere;margin-top:6px">${esc(k.fingerprint)}</div></div>`;
+    S.hostKey = { id, fp: d.new?.fingerprint };
+    infoModal(d.hostname + ': SSH key', d.protocol === 'telnet' ? '<p>This device uses Telnet, which has no keys: NCM cannot check who answers.</p>' : `
+      ${d.new ? `<p style="margin:0 0 10px"><b>The device now shows another key.</b> NCM stopped before sending the password. This is normal after the device was replaced, reset or upgraded. If none of that happened, another machine may be answering on this address: find out first.</p>
+        <h4 style="margin:14px 0 0">New key</h4>${row(d.new)}` : ''}
+      <h4 style="margin:14px 0 0">Trusted ${d.trusted.length === 1 ? 'key' : 'keys'}</h4>${d.trusted.map(row).join('') || '<p class="muted">None yet. NCM remembers the key at the next login.</p>'}
+      ${adm ? `<div class="form-actions" style="flex-wrap:wrap">${d.new ? `<button class="btn" onclick="hostKeyDo('add')" title="For two devices behind one management address">Trust both keys</button><button class="btn btn-primary" onclick="hostKeyDo('replace')">Accept the new key</button>`
+        : d.trusted.length ? `<button class="btn" onclick="hostKeyDo('forget')">Forget the key</button>` : ''}</div>` : d.new ? '<p class="muted">An Admin can accept the new key.</p>' : ''}`);
+  } catch (e) { toast(e.message, 'err'); }
+}
+async function hostKeyDo(action) {
+  try {
+    await apiJSON(`/api/devices/${S.hostKey.id}/host-key`, { method:'POST', body: JSON.stringify({ action, fingerprint: S.hostKey.fp }) });
+    closeModal('infoModal'); toast(action === 'forget' ? 'NCM learns the key again at the next login' : 'New key accepted'); loadDevices();
+  } catch (e) { toast(e.message, 'err'); }
+}
+
+// ── Telegram alerts ──
+async function loadAlerts() {
+  try { S.alerts = await apiJSON('/api/alerts'); renderAlerts(); } catch (e) { $('alBody').innerHTML = `<p class="msg error">${esc(e.message)}</p>`; }
+}
+function renderAlerts() {
+  const d = S.alerts, ready = d.has_token && d.chats.length;
+  $('alBody').innerHTML = `
+    <div class="panel"><div class="panel-head"><div><h3>Telegram</h3><p class="muted">${d.last ? `Last message ${esc(ago(d.last.at))}${d.last.error ? `: <span style="color:var(--fault)">${esc(d.last.error)}</span>` : ', delivered'}` : 'No alert sent yet'}</p></div>
+      <span class="pill ${d.enabled ? 'ok' : 'plain'}">${d.enabled ? 'On' : 'Off'}</span></div><div class="panel-body">
+      <ol style="margin:0 0 16px;padding-left:20px;line-height:1.7"><li>In Telegram, open <b>@BotFather</b>, send <span class="mono-sm">/newbot</span> and copy the token it gives you.</li><li>Send any message to your new bot. For a group: add the bot to the group and write <span class="mono-sm">/start</span> there.</li><li>Paste the token here and press <b>Find chats</b>.</li></ol>
+      <label class="f">Bot token<input class="input mono" id="al_token" type="password" autocomplete="off" placeholder="${d.has_token ? 'Saved. Leave blank to keep' : '123456789:AA…'}"></label>
+      <label class="f" style="margin-top:12px">Chat IDs <span class="muted" style="font-weight:400">(comma-separated)</span><span style="display:flex;gap:8px"><input class="input mono" id="al_chats" style="flex:1;min-width:0" value="${esc(d.chats.join(', '))}" placeholder="-1001234567890"><button class="btn" onclick="findChats(this)">Find chats</button></span></label>
+      <div id="al_found" style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px"></div>
+      <div style="margin-top:16px;display:grid;gap:8px"><b style="font-size:.88rem">Send a message when</b>${d.events.map(e => `<label class="check" style="margin:0"><input type="checkbox" class="al-ev" value="${e.id}" ${e.on ? 'checked' : ''}>${esc(e.title)}</label>`).join('')}</div>
+      <div class="form-actions" style="flex-wrap:wrap">${d.enabled ? `<button class="btn btn-danger" onclick="saveAlerts({ enabled:false })">Turn off</button>` : ''}${ready ? `<button class="btn" onclick="testAlert(this)">Send a test</button>` : ''}<button class="btn btn-primary" onclick="saveAlerts()">${d.enabled ? 'Save' : 'Save and turn on'}</button></div></div></div>
+    <p class="muted" style="font-size:.84rem">Events within ${d.collect_seconds} seconds come as one message. A problem is reported once, and once more when it is solved. NCM notices problems when it backs up or checks a device, so this does not replace live monitoring. Messages go through Telegram's servers and hold hostnames, sites and short reasons, never configuration text or passwords.</p>`;
+}
+async function saveAlerts(only) {
+  const body = only || { chats: $('al_chats').value.split(/[,\s]+/).filter(Boolean), events: [...document.querySelectorAll('.al-ev:checked')].map(x => x.value) };
+  if (!only && $('al_token').value.trim()) body.token = $('al_token').value.trim();
+  try {
+    await apiJSON('/api/alerts', { method:'PUT', body: JSON.stringify(body) });
+    if (!only) await apiJSON('/api/alerts', { method:'PUT', body: JSON.stringify({ enabled:true }) });
+    toast(only ? 'Alerts are off' : 'Alerts are on'); loadAlerts();
+  } catch (e) { toast(e.message, 'err'); }
+}
+async function findChats(btn) {
+  await busy(btn, async () => {
+    try {
+      const d = await apiJSON('/api/alerts/chats', { method:'POST', body: JSON.stringify({ token: $('al_token').value.trim() || null }) });
+      $('al_found').innerHTML = d.chats.map(c => `<button class="chip" onclick="addChat('${jsq(c.id)}')">+ ${esc(c.name)}</button>`).join('') || '<span class="muted">No chat found. Send a message to the bot in Telegram, then press Find chats again.</span>';
+    } catch (e) { toast(e.message, 'err'); }
+  });
+}
+function addChat(id) {
+  const v = $('al_chats').value.split(/[,\s]+/).filter(Boolean); if (!v.includes(id)) v.push(id); $('al_chats').value = v.join(', ');
+}
+async function testAlert(btn) {
+  await busy(btn, async () => { try { await apiJSON('/api/alerts/test', { method:'POST' }); toast('Test sent. Look in Telegram.'); } catch (e) { toast(e.message, 'err'); } });
 }
 
 // ── unsaved changes ──
@@ -2292,7 +2365,7 @@ function renderDevices() {
   $('devices').innerHTML = `<table class="t"><thead><tr><th>Device</th><th>Vendor and model</th><th>Management</th><th>Site</th><th>Last backup</th><th>Status</th><th class="right">Actions</th></tr></thead><tbody>${list.map(d => {
     const p = ports[d.id];
     return `<tr>
-      <td><div class="dev">${vendorBadge(d)}<div><b>${esc(d.hostname)}</b><div class="sub">${TYPE_LABEL[deviceType(d)]}, ID ${d.id}</div></div></div></td>
+      <td><div class="dev">${vendorBadge(d)}<div><b>${esc(d.hostname)}</b><div class="sub">${TYPE_LABEL[deviceType(d)]}, ID ${d.id}</div>${d.host_key === 'changed' ? `<button class="pill bad" style="cursor:pointer;margin-top:4px" onclick="openHostKey(${d.id})" title="NCM does not log in until the new key is accepted">SSH key changed</button>` : ''}</div></div></td>
       <td>${esc(VENDOR_NAMES[d.vendor] || d.vendor)}<div class="sub">${esc(d.model || '—')}</div></td>
       <td><span class="mono">${esc(d.management_ip)}:${d.ssh_port}</span>${d.protocol === 'telnet' ? ' <span class="pill warn plain" title="Telnet is not encrypted">Telnet</span>' : ''}<div class="sub">${esc(d.username)}</div></td>
       <td>${esc(d.site || '—')}</td>
@@ -2380,7 +2453,7 @@ async function busy(btn, fn) {
 async function testDevice(id, btn) {
   await busy(btn, async () => {
     try { const d = await apiJSON(`/api/devices/${id}/test`, { method:'POST' });
-      toast(d.success ? `SSH works. Prompt: ${d.prompt}` : d.message, d.success ? 'ok' : 'err'); }
+      toast(d.success ? `SSH works. Prompt: ${d.prompt}` : d.message, d.success ? 'ok' : 'err'); if (d.host_key_changed) { await loadDevices(); openHostKey(id); } }
     catch (e) { toast(e.message, 'err'); }
   });
 }

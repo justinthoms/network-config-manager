@@ -67,4 +67,5 @@ class DeviceOut(BaseModel):
     protocol: str
     site: str
     enabled: bool
+    host_key: str | None = None      # SSH key: "trusted", "changed" or not seen yet
     model_config = ConfigDict(from_attributes=True)

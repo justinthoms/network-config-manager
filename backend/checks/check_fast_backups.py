@@ -26,20 +26,20 @@ def test_backup_retries_once_in_slow_mode(client, super_admin, device, db, monke
     class Conn:
         def disconnect(self): pass
 
-    def fake_connect(**kw):
-        seen.append(kw["fast_cli"])
-        if kw["fast_cli"]:
+    def fake_connect(device, fast):
+        seen.append(fast)
+        if fast:
             raise TimeoutError("pattern not detected")
         return Conn()
-    monkeypatch.setattr(backup, "ConnectHandler", fake_connect)
+    monkeypatch.setattr(backup, "connect", fake_connect)
     monkeypatch.setattr(backup, "_get_config", lambda d, c: "hostname sw\n" + "interface x\n" * 20)
     r = backup.run_backup(db.get(Device, device["id"]), db)
     assert r["success"] and seen == [True, False]
 
     seen.clear()
-    def auth_fail(**kw):
-        seen.append(kw["fast_cli"]); raise RuntimeError("Authentication failed.")
-    monkeypatch.setattr(backup, "ConnectHandler", auth_fail)
+    def auth_fail(device, fast):
+        seen.append(fast); raise RuntimeError("Authentication failed.")
+    monkeypatch.setattr(backup, "connect", auth_fail)
     r = backup.run_backup(db.get(Device, device["id"]), db)
     assert not r["success"] and seen == [True]          # a wrong password is not tried twice
 

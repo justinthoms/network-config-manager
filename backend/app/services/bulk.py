@@ -38,6 +38,8 @@ def _one(device_id: int) -> dict:
         if not d:
             return {"device_id": device_id, "hostname": "?", "success": False, "error": "device not found"}
         r = run_backup(d, db)
+        from app.services import alerts
+        alerts.after_backup(db, d, r)
         return {"device_id": d.id, "hostname": d.hostname, "success": bool(r.get("success")), "changed": r.get("changed"),
                 "error": (r.get("error") or "")[:300] or None, "seconds": round(time.monotonic() - t0, 1)}
     except Exception as exc:

@@ -4,6 +4,7 @@
 from netmiko import ConnectHandler
 
 from app.core.crypto import decrypt_secret
+from app.services import hostkeys
 from app.services import vendors as _vendors
 
 # vendor key -> Netmiko device type (SSH). See app/services/vendors.py.
@@ -35,6 +36,11 @@ def netmiko_params(device, fast: bool = True) -> dict:
                 password=pw, secret=pw, port=port,
                 timeout=30, conn_timeout=15, auth_timeout=20, banner_timeout=20, fast_cli=fast,
                 global_delay_factor=1 if fast else 2)
+
+
+def connect(device, fast: bool = True):
+    """Open a session to a device. Every connection goes through here, so the host key is always checked."""
+    return hostkeys.connect(ConnectHandler, device, netmiko_params(device, fast=fast))
 
 
 def _paging_off(conn):
@@ -81,7 +87,7 @@ def test_connection(device):
 
     conn = None
     try:
-        conn = ConnectHandler(**netmiko_params(device))
+        conn = connect(device)
 
         prompt = conn.find_prompt()
 
@@ -103,6 +109,10 @@ def test_connection(device):
             "host": device.management_ip,
             "port": device.ssh_port,
         }
+
+    except hostkeys.HostKeyChanged as exc:
+        return {"success": False, "message": str(exc), "host_key_changed": True, "vendor": vendor,
+                "host": device.management_ip, "port": device.ssh_port}
 
     except Exception as exc:
         return {
@@ -202,7 +212,7 @@ def run_show_command(device, command: str, max_chars: int = 20000) -> str:
     cmd = _live(vendor, validate_show_command(vendor, command))
     conn = None
     try:
-        conn = ConnectHandler(**netmiko_params(device))
+        conn = connect(device)
         prepare_session(conn, vendor)
         out = conn.send_command(cmd, read_timeout=60)
         return out if len(out) <= max_chars else out[:max_chars] + "\n<OUTPUT TRUNCATED>"
@@ -239,7 +249,7 @@ def run_show_commands(device, commands: list[str], max_chars: int = 60000, max_c
             checked.append((c, None, str(exc)))
     conn = None
     try:
-        conn = ConnectHandler(**netmiko_params(device))
+        conn = connect(device)
         prepare_session(conn, vendor)
         prompt = conn.find_prompt()
         results = []

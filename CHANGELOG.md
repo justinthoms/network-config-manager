@@ -1,8 +1,16 @@
 # Changelog
 
-## 2.10.0 (unreleased)
+## 2.10.0 (January 2027)
 
 **Added**
+- **Telegram alerts** (menu, Automation, Alerts): backup failed, configuration changed, configuration not saved, device problem, SSH key changed.
+  - Paste the token from @BotFather, press **Find chats**, and turn it on. Up to 10 chats or groups.
+  - Events within 45 seconds come as one message. A problem is reported once, and once more when it is solved.
+  - Hostnames, sites and short reasons go through Telegram; never configuration text or passwords. The bot token is stored encrypted.
+- **SSH host key check**: NCM remembers the SSH key of each device at the first login and checks it before it sends the password.
+  - When the key changes, NCM does not log in. The Devices page shows **SSH key changed**, and an Admin accepts the new key, or trusts both for two devices behind one address.
+  - After the upgrade, the key of each device is learned at its next login. Changing a device's address forgets its key.
+  - The Security page lists changed keys and devices that still use Telnet.
 - **Unsaved changes** (menu, Configs): devices whose running configuration is not saved, with the lines a restart would lose. Read in the same session as the backup, with one extra read-only command. NCM never saves for you.
   - Compared by NCM: Cisco IOS / IOS-XE, NX-OS, ASA, Arista, Ruijie, Dell OS10, Aruba CX, H3C. Answered by the device: Huawei, ProCurve, Nokia. Always saved: Juniper, IOS-XR, FortiGate, PAN-OS, MikroTik.
   - Passwords and keys in those lines are hidden before they are stored. If a device does not answer, the state is "not read" and the backup still succeeds.
@@ -11,7 +19,10 @@
   - **Off by default.** An Admin turns it on. Only product and version are sent; no hostname, IP or serial number. Checked weekly.
   - Hardware end-of-support dates can be entered per model.
   - Huawei, H3C, Nokia, ZTE and others are shown as "not covered", not as safe.
-- New column `backups.state` (migration 0008).
+- New columns `backups.state`, `devices.host_keys` and `devices.host_key_new` (migrations 0008 and 0009).
+
+**Fixed**
+- Two backups of one device in the same second no longer write to the same file.
 
 ## 2.9.1 (December 2026)
 
