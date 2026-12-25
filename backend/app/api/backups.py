@@ -15,7 +15,7 @@ from app.models.backup import Backup
 from app.services.backup import run_backup
 from app.services.audit import record_audit
 from app.services.diff import compare, quick_stats
-from app.services import redact
+from app.services import configstate, redact
 
 router = APIRouter()
 
@@ -144,7 +144,8 @@ def change_timeline(device_id: int, limit: int = 30, ignore_volatile: bool = Tru
             text = None
         entry = {"id": b.id, "created_at": b.created_at.isoformat() if b.created_at else None,
                  "size_bytes": b.size_bytes, "previous_id": prev.id if prev else None,
-                 "added": None, "removed": None, "changed": None, "missing": text is None}
+                 "added": None, "removed": None, "changed": None, "missing": text is None,
+                 **{k: v for k, v in configstate.load(b.state).items() if k in ("by", "at", "unsaved")}}
         if text is not None and prev_text is not None:
             added, removed = quick_stats(prev_text, text, ignore_volatile)
             entry.update(added=added, removed=removed, changed=bool(added or removed))

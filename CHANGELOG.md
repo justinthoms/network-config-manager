@@ -1,5 +1,18 @@
 # Changelog
 
+## 2.10.0 (unreleased)
+
+**Added**
+- **Unsaved changes** (menu, Configs): devices whose running configuration is not saved, with the lines a restart would lose. Read in the same session as the backup, with one extra read-only command. NCM never saves for you.
+  - Compared by NCM: Cisco IOS / IOS-XE, NX-OS, ASA, Arista, Ruijie, Dell OS10, Aruba CX, H3C. Answered by the device: Huawei, ProCurve, Nokia. Always saved: Juniper, IOS-XR, FortiGate, PAN-OS, MikroTik.
+  - Passwords and keys in those lines are hidden before they are stored. If a device does not answer, the state is "not read" and the backup still succeeds.
+- **Last edited by**: who edited the device last and when, as the device reports it, on the same page and in the change timeline. Needs no syslog. Cisco IOS, IOS-XR, Huawei, Juniper, Nokia, VyOS and EdgeRouter.
+- **Vulnerabilities** (menu, Devices): known CVEs per software version from NVD, flaws used in attacks (CISA list) first, and end of software support from endoflife.date for IOS-XE, FortiOS, PAN-OS and RouterOS.
+  - **Off by default.** An Admin turns it on. Only product and version are sent; no hostname, IP or serial number. Checked weekly.
+  - Hardware end-of-support dates can be entered per model.
+  - Huawei, H3C, Nokia, ZTE and others are shown as "not covered", not as safe.
+- New column `backups.state` (migration 0008).
+
 ## 2.9.1 (December 2026)
 
 **Fixed**

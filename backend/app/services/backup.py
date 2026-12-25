@@ -1,6 +1,7 @@
 # Copyright (c) 2026 Justin Thomas. Licensed under the MIT License (see LICENSE).
 # Network Config Manager™ and NCM™ are trademarks of Justin Thomas.
 
+import json
 from pathlib import Path
 from datetime import datetime
 from app.services.diff import config_fingerprint
@@ -9,6 +10,7 @@ from netmiko import ConnectHandler
 from app.core.config import settings
 from app.models.backup import Backup
 from app.services.network import SUPPORTED, netmiko_params, prepare_session, _UNSUPPORTED_RE, _paging_off
+from app.services import configstate
 from app.services import vendors as _vendors
 
 
@@ -189,6 +191,7 @@ def run_backup(device, db):
         if not output or len(output.strip()) < 20:
             raise RuntimeError("Configuration output is empty or unexpectedly short")
         output = output.strip()
+        state = configstate.read(conn, vendor, output) if configstate.enabled(db) else {}
 
         now = datetime.now()
         directory = Path(settings.backup_root) / f"{now:%Y}" / f"{now:%m}" / f"{now:%d}" / _folder_name(device)
@@ -201,6 +204,7 @@ def run_backup(device, db):
         record.file_path = str(path)
         record.size_bytes = len(data)
         record.sha256 = config_fingerprint(output)
+        record.state = json.dumps(state) if state else None
         db.commit()
 
         # Was anything different from the previous successful backup?
