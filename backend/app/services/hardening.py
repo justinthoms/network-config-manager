@@ -158,6 +158,18 @@ def checks(db, request) -> list[dict]:
         if path is not None:
             out.append(_perm_check(label, path))
 
+    from app.models.device import Device
+    changed = [d.hostname for d in db.query(Device).filter(Device.host_key_new.isnot(None))]
+    seen = db.query(Device).filter(Device.host_keys.isnot(None)).count()
+    out.append({"id": "host_keys", "title": "SSH keys of the devices", "status": "warning" if changed else "ok",
+                "detail": (f"The SSH key changed on {', '.join(changed[:20])}. NCM does not log in there until an Admin accepts the new key "
+                           "on the Devices page.") if changed else
+                          f"NCM knows the SSH key of {seen} device(s) and checks it before it sends a password."})
+    telnet = db.query(Device).filter(Device.protocol == "telnet").count()
+    if telnet:
+        out.append({"id": "telnet", "title": "Devices over Telnet", "status": "warning",
+                    "detail": f"{telnet} device(s) use Telnet: the password crosses the network unencrypted. Use SSH where the device can."})
+
     live = store.get(db, "ai.live_commands", "0") == "1"
     out.append({"id": "ai_live", "title": "AI live commands", "status": "info",
                 "detail": "The AI assistant may run read-only show/display commands on devices. Only users with "

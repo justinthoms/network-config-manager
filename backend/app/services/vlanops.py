@@ -700,9 +700,8 @@ def _stp_checks(chk, vid, stp_seen, stp_root, devs):
 
 def _send(device, commands: list[str]) -> str:
     """Push commands in config mode and save. Returns the session output."""
-    from netmiko import ConnectHandler
-    from app.services.network import netmiko_params
-    conn = ConnectHandler(**netmiko_params(device))
+    from app.services.network import connect
+    conn = connect(device)
     try:
         if device.vendor in ("cisco", "cisco_nxos", "arista", "ruijie", "hp_procurve"):
             try:

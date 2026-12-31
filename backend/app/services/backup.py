@@ -1,15 +1,17 @@
 # Copyright (c) 2026 Justin Thomas. Licensed under the MIT License (see LICENSE).
 # Network Config Manager™ and NCM™ are trademarks of Justin Thomas.
 
+import json
 from pathlib import Path
 from datetime import datetime
-from app.services.diff import config_fingerprint
-from netmiko import ConnectHandler
+from app.services.diff import config_fingerprint, quick_stats
 
 from app.core.config import settings
 from app.models.backup import Backup
-from app.services.network import SUPPORTED, netmiko_params, prepare_session, _UNSUPPORTED_RE, _paging_off
+from app.services.network import SUPPORTED, connect, prepare_session, _UNSUPPORTED_RE, _paging_off
+from app.services import alerts, configstate
 from app.services import vendors as _vendors
+from app.services.hostkeys import HostKeyChanged
 
 
 def _arista_config(conn):
@@ -173,8 +175,10 @@ def run_backup(device, db):
             raise RuntimeError(f"Unsupported vendor: {vendor}")
 
         try:
-            conn = ConnectHandler(**netmiko_params(device, fast=True))
+            conn = connect(device, fast=True)
             output = _get_config(device, conn)
+        except HostKeyChanged:
+            raise
         except Exception as fast_exc:
             # Some older or slow devices need Netmiko's careful (slow) mode: retry once that way.
             if "Authentication" in type(fast_exc).__name__ or "uthentication failed" in str(fast_exc):
@@ -184,16 +188,21 @@ def run_backup(device, db):
                     conn.disconnect()
             except Exception:
                 pass
-            conn = ConnectHandler(**netmiko_params(device, fast=False))
+            conn = connect(device, fast=False)
             output = _get_config(device, conn)
         if not output or len(output.strip()) < 20:
             raise RuntimeError("Configuration output is empty or unexpectedly short")
         output = output.strip()
+        state = configstate.read(conn, vendor, output) if configstate.enabled(db) else {}
 
         now = datetime.now()
         directory = Path(settings.backup_root) / f"{now:%Y}" / f"{now:%m}" / f"{now:%d}" / _folder_name(device)
         directory.mkdir(parents=True, exist_ok=True)
         path = directory / f"{now:%Y%m%d_%H%M%S}.conf"
+        n = 2
+        while path.exists():                  # two backups in the same second: never overwrite the first
+            path = directory / f"{now:%Y%m%d_%H%M%S}_{n}.conf"
+            n += 1
         path.write_text(output + "\n", encoding="utf-8")
 
         data = (output + "\n").encode("utf-8")
@@ -201,6 +210,7 @@ def run_backup(device, db):
         record.file_path = str(path)
         record.size_bytes = len(data)
         record.sha256 = config_fingerprint(output)
+        record.state = json.dumps(state) if state else None
         db.commit()
 
         # Was anything different from the previous successful backup?
@@ -211,6 +221,15 @@ def run_backup(device, db):
             .first()
         )
         changed = previous is None or previous.sha256 != record.sha256
+
+        # Telegram alerts (queued, never blocks)
+        try:
+            stats = None
+            if changed and previous is not None and alerts.active(db):
+                stats = quick_stats(Path(previous.file_path).read_text(encoding="utf-8", errors="replace"), output)
+        except (OSError, TypeError):
+            pass
+        alerts.after_success(db, device, changed=changed, first=previous is None, stats=stats, state=state)
 
         # Optional AI security review of the change (background thread).
         if previous is not None and changed:

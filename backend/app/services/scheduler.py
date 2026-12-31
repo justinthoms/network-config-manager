@@ -106,6 +106,8 @@ def execute_scheduled_backup(device_id: int):
             if attempt < attempts - 1:
                 time.sleep(max(0, schedule.retry_delay_seconds))
 
+        from app.services import alerts
+        alerts.after_backup(db, device, last_result or {})
         logger.warning(
             "Scheduled backup failed for device %s after %s attempts: %s",
             device.hostname, attempts, last_result,

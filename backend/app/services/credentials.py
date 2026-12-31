@@ -89,6 +89,8 @@ def _one(dev: dict, username: str | None, pw_enc: str | None, verify: bool) -> d
 
 def _reason(msg: str) -> str:
     m = (msg or "").lower()
+    if "ssh key" in m and "changed" in m:
+        return "SSH key changed"
     if "authentication" in m or "auth" in m and "fail" in m or "password" in m or "permission denied" in m:
         return "New login rejected"
     if "timeout" in m or "tcp connection" in m or "unreachable" in m or "refused" in m or "no route" in m:

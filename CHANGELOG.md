@@ -1,5 +1,39 @@
 # Changelog
 
+## 2.10.0 (January 2027)
+
+**Added**
+- **Telegram alerts** (menu, Automation, Alerts): backup failed, configuration changed, configuration not saved, device problem, SSH key changed.
+  - Paste the token from @BotFather, press **Find chats**, and turn it on. Up to 10 chats or groups.
+  - Events within 45 seconds come as one message. A problem is reported once, and once more when it is solved.
+  - Hostnames, sites and short reasons go through Telegram; never configuration text or passwords. The bot token is stored encrypted.
+- **SSH host key check**: NCM remembers the SSH key of each device at the first login and checks it before it sends the password.
+  - When the key changes, NCM does not log in. The Devices page shows **SSH key changed**, and an Admin accepts the new key, or trusts both for two devices behind one address.
+  - After the upgrade, the key of each device is learned at its next login. Changing a device's address forgets its key.
+  - The Security page lists changed keys and devices that still use Telnet.
+- **Unsaved changes** (menu, Configs): devices whose running configuration is not saved, with the lines a restart would lose. Read in the same session as the backup, with one extra read-only command. NCM never saves for you.
+  - Compared by NCM: Cisco IOS / IOS-XE, NX-OS, ASA, Arista, Ruijie, Dell OS10, Aruba CX, H3C. Answered by the device: Huawei, ProCurve, Nokia. Always saved: Juniper, IOS-XR, FortiGate, PAN-OS, MikroTik.
+  - Passwords and keys in those lines are hidden before they are stored. If a device does not answer, the state is "not read" and the backup still succeeds.
+- **Last edited by**: who edited the device last and when, as the device reports it, on the same page and in the change timeline. Needs no syslog. Cisco IOS, IOS-XR, Huawei, Juniper, Nokia, VyOS and EdgeRouter.
+- **Vulnerabilities** (menu, Devices): known CVEs per software version from NVD, flaws used in attacks (CISA list) first, and end of software support from endoflife.date for IOS-XE, FortiOS, PAN-OS and RouterOS.
+  - **Off by default.** An Admin turns it on. Only product and version are sent; no hostname, IP or serial number. Checked weekly.
+  - Hardware end-of-support dates can be entered per model.
+  - Huawei, H3C, Nokia, ZTE and others are shown as "not covered", not as safe.
+- New columns `backups.state`, `devices.host_keys` and `devices.host_key_new` (migrations 0008 and 0009).
+
+**Security** (review of attacks from outside, without an account)
+- Large requests are refused before they are read: 64 KB without a login, 2 MB with one. Before, one request could fill the server's memory.
+- The sign-in limit also holds for attempts sent at the same moment. Before, about 40 passwords could be tried instead of 5. An IPv6 network (/64) counts as one address.
+- A stranger can no longer keep a user locked out by failing on purpose: the address the user last signed in from is counted on its own.
+- Blocked sign-ins are written to the audit log once a minute per address, so they cannot fill the database.
+- Changing the password counts wrong current passwords like failed sign-ins.
+- CSV exports of devices and config search write cells that start with `=`, `+`, `-` or `@` as text.
+- Upgrades are downloaded over HTTPS only, unless a plain HTTP mirror is configured in `.env`.
+- New tests: every route must ask for a login, and the attacks above.
+
+**Fixed**
+- Two backups of one device in the same second no longer write to the same file.
+
 ## 2.9.1 (December 2026)
 
 **Fixed**

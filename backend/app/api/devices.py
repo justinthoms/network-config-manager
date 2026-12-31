@@ -12,6 +12,7 @@ from app.models.backup import Backup
 from app.models.schedule import BackupSchedule
 from app.services.scheduler import remove_device_schedule
 from app.schemas.device import DeviceCreate, DeviceUpdate, DeviceOut
+from app.services import hostkeys
 from app.services.network import test_connection
 from app.services.audit import record_audit
 
@@ -87,6 +88,8 @@ def update_device(device_id: int, data: DeviceUpdate, db: Session = Depends(get_
     if data.ssh_port is not None: device.ssh_port = data.ssh_port
     if data.site is not None: device.site = data.site
     if data.enabled is not None: device.enabled = data.enabled
+    if moved:                                 # another address: its key is learned at the next login
+        hostkeys.forget(device)
     db.commit(); db.refresh(device)
     after = f"{device.management_ip}:{device.ssh_port}/{device.protocol}"
     record_audit(db, user, "DEVICE_UPDATE", "device", device.id,
@@ -112,6 +115,8 @@ def delete_device(device_id: int, db: Session = Depends(get_db),
     db.query(NetEntry).filter(NetEntry.device_id == device_id).delete(synchronize_session=False)
     # SQLite can give the same id to the next device: its port changes must not be offered for rollback there
     db.query(PortJob).filter(PortJob.device_id == device_id).delete(synchronize_session=False)
+    from app.services import alerts
+    alerts.forget_device(db, device_id)
     db.delete(device); db.commit()
     record_audit(db, user, "DEVICE_DELETE", "device", device_id, details=f"hostname={name};backup_files=retained")
     return {"success": True, "message": "Device deleted; backup files were retained"}
@@ -126,6 +131,43 @@ def connection_test(device_id: int, db: Session = Depends(get_db),
                  status="SUCCESS" if result.get("success") else "FAILED",
                  details=result.get("message"))
     return result
+
+
+# ───────────── SSH host key ─────────────
+
+from typing import Literal  # noqa: E402
+
+from pydantic import BaseModel as _KeyBM  # noqa: E402
+
+
+class HostKeyAction(_KeyBM):
+    action: Literal["replace", "add", "forget"]      # trust only the new key / the new key as well / learn again
+    fingerprint: str | None = None                    # the key the admin looked at
+
+
+@router.get("/{device_id}/host-key")
+def host_key(device_id: int, db: Session = Depends(get_db), user=Depends(require_permission("devices.view"))):
+    device = db.get(Device, device_id)
+    if not device: raise HTTPException(404, "Device not found")
+    return {"hostname": device.hostname, "vendor": device.vendor, "protocol": device.protocol, **hostkeys.view(device)}
+
+
+@router.post("/{device_id}/host-key")
+def host_key_action(device_id: int, data: HostKeyAction, db: Session = Depends(get_db),
+                    user=Depends(require_permission("devices.credentials"))):
+    device = db.get(Device, device_id)
+    if not device: raise HTTPException(404, "Device not found")
+    if data.action == "forget":
+        hostkeys.forget(device)
+    else:
+        try:
+            hostkeys.accept(device, data.fingerprint or "", data.action == "add", user.username)
+        except ValueError as exc:
+            raise HTTPException(409, str(exc))
+    db.commit()
+    record_audit(db, user, "HOST_KEY_" + {"replace": "ACCEPT", "add": "ADD", "forget": "FORGET"}[data.action], "device", device.id,
+                 details=f"{device.hostname}: {data.fingerprint or 'all keys'}")
+    return {"hostname": device.hostname, "vendor": device.vendor, "protocol": device.protocol, **hostkeys.view(device)}
 
 
 # ───────────── bulk login change (password rotation) ─────────────

@@ -780,6 +780,8 @@ def run_check(db, device, user: str | None = None, trigger: str = "manual"):
     db.commit()
     db.refresh(row)
     _retention(db, device.id, _int(db, K_RETENTION, 50, 1, 1000))
+    from app.services import alerts
+    alerts.after_health(db, device, row)
     return row
 
 

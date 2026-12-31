@@ -34,6 +34,8 @@ class FakeIOS:
     def __init__(self, ports: dict, login=("u", "device-pass"), reject=None):
         self.ports = {k: list(v) for k, v in ports.items()}
         self.login, self.reject, self.logins, self.commands, self.saves = login, reject, [], [], 0
+        self.editor, self.startup = "justin", None
+        self.startup = self.config()
         self.key = paramiko.RSAKey.generate(2048)
         self.sock = socket.socket()
         self.sock.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
@@ -46,7 +48,7 @@ class FakeIOS:
         self.sock.close()
 
     def config(self):
-        out = "Building configuration...\n\nCurrent configuration : 999 bytes\n!\nversion 17.9\nhostname SW1\n!\n"
+        out = "Building configuration...\n\nCurrent configuration : 999 bytes\n!\n! Last configuration change at 19:31:02 IST Fri Dec 25 2026 by " + self.editor + "\n!\nversion 17.9\nhostname SW1\n!\n"
         for n, body in self.ports.items():
             out += f"interface {n}\n" + "".join(f" {x}\n" for x in body) + "!\n"
         return out + "end\n"
@@ -92,10 +94,13 @@ class FakeIOS:
                             return
                         elif cmd == "exit":
                             mode, iface = ("(config)" if mode == "(config-if)" else ""), None
+                        elif cmd.startswith("show start"):
+                            out = self.startup.replace("Building configuration...\n\nCurrent configuration : 999 bytes", "Using 999 out of 33554432 bytes")
                         elif cmd.startswith("show run"):
                             out = self.config()
                         elif cmd.startswith("write"):
                             self.saves += 1
+                            self.startup = self.config()
                             out = "Building configuration...\n[OK]\n"
                         elif mode and (m := re.match(r"default interface (\S+)", cmd)):
                             self.ports[m.group(1)] = []

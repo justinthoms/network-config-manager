@@ -83,6 +83,8 @@ def daily_cleanup():
         logger.exception("Daily cleanup failed")
     finally:
         db.close()
+    from app.services.vulns import refresh_if_due
+    refresh_if_due()
 
 
 def start_background_tasks():

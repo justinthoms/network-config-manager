@@ -21,3 +21,5 @@ class Backup(Base):
     # Added in v0.7
     onedrive_item_id = Column(String(200), nullable=True)
     onedrive_synced_at = Column(DateTime, nullable=True)
+    # Added in v2.10: who last edited the device and whether its configuration is saved (JSON, services/configstate.py)
+    state = Column(Text, nullable=True)

@@ -1,6 +1,6 @@
 # Network Config Manager (NCM)
 
-[![Version](https://img.shields.io/badge/version-2.9.1-1f4fd8)](CHANGELOG.md)
+[![Version](https://img.shields.io/badge/version-2.10.0-1f4fd8)](CHANGELOG.md)
 [![Python](https://img.shields.io/badge/python-3.10%2B-3776ab)](#quick-start)
 [![Vendors](https://img.shields.io/badge/vendors-20-555)](#supported-vendors)
 [![License: MIT](https://img.shields.io/badge/license-MIT-green)](#license)
@@ -18,12 +18,14 @@
 **Configurations**
 - 💾 **Automatic backups**, on demand or on a schedule, with retries and retention
 - 🔄 **Change tracking**: timeline per device and side-by-side diff, with timestamp noise hidden
+- 💡 **Unsaved changes**: devices that would lose configuration at a restart, and who edited each device last
 - 🔎 **Config search** across the latest configuration of every device
 - ☁️ **Off-site copies** in Google Drive and OneDrive
 
 **Devices and network**
 - 🩺 **Health checks**: CPU, memory, power, temperature, interfaces and logs, plus the health of the NCM server itself
 - 📋 **Inventory**: model, software version, serial number and uptime, with older software flagged
+- 🛡 **Vulnerabilities (optional)**: known CVEs of the software you run, and what is out of support
 - 📍 **Find a MAC or IP**: the switch and access port where it is plugged in
 - 🗺 **VLAN map and provisioning** along a path of switches
 - ⇄ **Move, copy or swap port configuration**, for example when a cable moves from port 10 to 11
@@ -32,11 +34,13 @@
 **Working with it**
 - 🤖 **AI review (optional)**: rates changes, scores configurations and answers questions, with your own provider or a local Ollama. Passwords and keys are masked first.
 - 🔌 **Read-only API** for a NOC dashboard, Zabbix or scripts
+- 🔔 **Telegram alerts** for failed backups, changes and device problems
 - 🎨 **Six looks**, chosen by each user
 - ⬆️ **In-app upgrades** with rollback
 
 **Security**
 - 🔐 **Two-step sign-in** with an authenticator app, which can be required for admins or everyone
+- 🔏 **SSH host key check** before a password is sent to a device
 - Roles, encrypted device passwords, sign-in lockout, idle sign-out, an audit log, and a Security page that checks the server
 
 ## Screenshots
@@ -50,8 +54,12 @@
 | <img src="docs/screenshots/find-mac.png" alt="Find MAC / IP: the access port, with the uplinks listed below"> | <img src="docs/screenshots/vlans.png" alt="VLAN map: the switches that carry a VLAN and the links between them"> |
 | **Move a port, with preview and rollback** | **AI change review** |
 | <img src="docs/screenshots/port-move.png" alt="Port move: both ports before and after, and the commands"> | <img src="docs/screenshots/ai-review.png" alt="AI review of a change: risk, findings and recommendations"> |
-| **Two-step sign-in** | **API keys** |
-| <img src="docs/screenshots/two-step.png" alt="Two-step sign-in setup with a QR code"> | <img src="docs/screenshots/api-keys.png" alt="API keys page with the routes and examples"> |
+| **Unsaved changes** | **Vulnerabilities** |
+| <img src="docs/screenshots/unsaved.png" alt="Unsaved changes: devices not saved, and who edited them last"> | <img src="docs/screenshots/vulnerabilities.png" alt="Vulnerabilities per software version, and end of support"> |
+| **Telegram alerts** | **Two-step sign-in** |
+| <img src="docs/screenshots/alerts.png" alt="Telegram alert settings"> | <img src="docs/screenshots/two-step.png" alt="Two-step sign-in setup with a QR code"> |
+| **API keys** | |
+| <img src="docs/screenshots/api-keys.png" alt="API keys page with the routes and examples"> | |
 
 ### Looks
 
@@ -114,6 +122,8 @@ Settings are in `backend/.env`; restart NCM after a change. Every setting is exp
 |---|---|---|
 | `UPDATE_CHECK_ENABLED` | `true` | Look for new versions on GitHub |
 | `TELEMETRY_ENABLED` | `true` | Once a day, sends the NCM version, the **server's hostname** and a random ID to the author. No device data, users or passwords. `false` turns it off, and so does the switch on the Security page. |
+
+The vulnerability check is off until an Admin turns it on (**Vulnerabilities** page). It then sends only product names and versions to `services.nvd.nist.gov` and `endoflife.date`. Telegram alerts are also off until an Admin sets them up; they use `api.telegram.org`.
 
 Make an encryption key by hand:
 
@@ -245,7 +255,7 @@ Both are **beta**. Port changes are tested against a simulated Cisco switch, not
 | View dashboards, devices, backups, health | ✓ | ✓ | ✓ | ✓ |
 | Run backups, health checks, edit devices | ✓ | ✓ | ✓ | |
 | Download configs with secrets | ✓ | ✓ | ✓ | |
-| Manage users, cloud, AI, API keys, bulk login change | ✓ | ✓* | | |
+| Manage users, cloud, AI, API keys, alerts, bulk login change, SSH keys of devices | ✓ | ✓* | | |
 | Upgrade NCM, require two-step sign-in, set the default look | ✓ | | | |
 | View the VLAN map, discover links (LLDP) | ✓ | ✓ | ✓ | view |
 | **Change device configuration** (pass VLANs, move / copy / swap ports, roll back, turn LLDP on) | ✓ | | | |

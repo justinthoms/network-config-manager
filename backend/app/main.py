@@ -8,7 +8,9 @@ from fastapi.responses import HTMLResponse
 from fastapi.staticfiles import StaticFiles
 from pathlib import Path
 
+from app.core.limits import BodyLimit
 from app.core.database import init_db, startup_lock
+from app.api.alerts import router as alerts_router
 from app.api.auth import router as auth_router
 from app.api.devices import router as devices_router
 from app.api.backups import router as backups_router
@@ -89,6 +91,8 @@ async def security_headers(request, call_next):
         h.setdefault("Strict-Transport-Security", "max-age=31536000; includeSubDomains")
     return response
 
+app.add_middleware(BodyLimit)      # added last, so it runs first
+
 BASE_DIR = Path(__file__).resolve().parent
 WEB_DIR = BASE_DIR / "web"
 
@@ -110,6 +114,7 @@ app.include_router(ports_router, prefix="/api/ports", tags=["Ports"])
 app.include_router(inventory_router, prefix="/api/inventory", tags=["Inventory"])
 app.include_router(apikeys_router, prefix="/api/api-keys", tags=["API keys"])
 app.include_router(public_router, prefix="/api/v1", tags=["Read-only API (API key)"])
+app.include_router(alerts_router, prefix="/api/alerts", tags=["Alerts"])
 app.include_router(security_router, prefix="/api/security", tags=["Security"])
 app.include_router(system_router, prefix="/api/system", tags=["System"])
 

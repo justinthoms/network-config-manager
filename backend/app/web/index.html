@@ -222,6 +222,11 @@ html[data-look="bento"] .appbar{background:var(--paper);border-bottom-color:var(
 .srv-bar i{display:block;height:100%;border-radius:4px}
 .srv-kv{display:grid;grid-template-columns:auto 1fr;gap:4px 12px;font-size:.82rem;margin-top:8px}
 .srv-kv span{color:var(--muted)}
+.cve{border:1px solid var(--line);border-radius:var(--r);padding:10px 14px;margin-top:8px}
+.cve .h{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.cve p{margin:6px 0 0;font-size:.86rem;color:var(--muted)}
+.cs-diff{font-family:var(--mono);font-size:.8rem;white-space:pre-wrap;overflow-wrap:anywhere;border:1px solid var(--line);border-radius:var(--r);padding:12px 14px;max-height:55vh;overflow:auto}
+.cs-diff .a{color:var(--signal)}.cs-diff .d{color:var(--fault)}
 @media(max-width:1000px){.srv{grid-template-columns:repeat(2,minmax(0,1fr))}}
 /* port copy / move / swap */
 .pt-grid{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-top:14px}
@@ -858,6 +863,7 @@ pre.code .mask{background:var(--fault-soft);color:var(--fault);border-radius:4px
   <symbol id="i-play" viewBox="0 0 24 24"><path d="M7 4l13 8-13 8z"/></symbol>
   <symbol id="i-key" viewBox="0 0 24 24"><circle cx="7.5" cy="15.5" r="4.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M10.7 12.3 20 3m-4 4 3 3m-5-1 2 2" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></symbol>
 <symbol id="i-swap" viewBox="0 0 24 24"><path d="M4 8h14l-4-4M20 16H6l4 4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+<symbol id="i-bell" viewBox="0 0 24 24"><path d="M6 16V11a6 6 0 0 1 12 0v5l2 2H4z"/><path d="M10 21h4"/></symbol>
 <symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 3l8 3v6c0 4.5-3.4 8.3-8 9-4.6-.7-8-4.5-8-9V6z"/><path d="M9 12l2 2 4-4"/></symbol>
   <symbol id="i-pulse" viewBox="0 0 24 24"><path d="M3 12h4l3-8 4 16 3-8h4"/></symbol>
   <symbol id="i-plug" viewBox="0 0 24 24"><path d="M9 3v5M15 3v5M6 8h12v3a6 6 0 0 1-12 0zM12 17v4"/></symbol>
@@ -912,10 +918,12 @@ pre.code .mask{background:var(--fault-soft);color:var(--fault);border-radius:4px
       <button data-page="devices" data-permission="devices.view" title="Devices"><svg class="ico" aria-hidden="true"><use href="#i-server"/></svg><span class="tx">Devices</span></button>
       <button data-page="inventory" data-permission="devices.view" title="Inventory: model, software, serial numbers"><svg class="ico" aria-hidden="true"><use href="#i-file"/></svg><span class="tx">Inventory</span></button>
       <button data-page="health" data-permission="health.view" title="Health"><svg class="ico" aria-hidden="true"><use href="#i-pulse"/></svg><span class="tx">Health</span><span class="count hidden" id="navHealth"></span></button>
+      <button data-page="inventory" data-tab="vuln" data-permission="devices.view" title="Known vulnerabilities and end of support"><svg class="ico" aria-hidden="true"><use href="#i-shield"/></svg><span class="tx">Vulnerabilities</span></button>
       </div>
       <div class="nav-g"><h2>Configs</h2>
       <button data-page="backups" data-permission="backups.view" title="Backups"><svg class="ico" aria-hidden="true"><use href="#i-history"/></svg><span class="tx">Backups</span><span class="count hidden" id="navFailed"></span></button>
       <button data-page="diff" data-permission="backups.diff" title="Config changes"><svg class="ico" aria-hidden="true"><use href="#i-diff"/></svg><span class="tx">Changes</span></button>
+      <button data-page="inventory" data-tab="saved" data-permission="backups.view" title="Changes that a restart would lose, and who edited each device last"><svg class="ico" aria-hidden="true"><use href="#i-down"/></svg><span class="tx">Unsaved changes</span><span class="count hidden" id="navUnsaved"></span></button>
       <button data-page="search" data-permission="backups.view" title="Search text in every device configuration"><svg class="ico" aria-hidden="true"><use href="#i-search"/></svg><span class="tx">Config search</span></button>
       <button data-page="files" data-permission="files.view" title="File browser"><svg class="ico" aria-hidden="true"><use href="#i-folder"/></svg><span class="tx">Files</span></button>
       </div>
@@ -926,6 +934,7 @@ pre.code .mask{background:var(--fault-soft);color:var(--fault);border-radius:4px
       <div class="nav-g"><h2>Automation</h2>
       <button data-page="schedules" data-permission="schedules.view" title="Schedules"><svg class="ico" aria-hidden="true"><use href="#i-clock"/></svg><span class="tx">Schedules</span></button>
       <button data-page="cloud" data-permission="cloud.view" title="Cloud copies"><svg class="ico" aria-hidden="true"><use href="#i-cloud"/></svg><span class="tx">Cloud copies</span></button>
+      <button data-page="alerts" data-permission="alerts.manage" title="Telegram alerts"><svg class="ico" aria-hidden="true"><use href="#i-bell"/></svg><span class="tx">Alerts</span></button>
       </div>
       <div class="nav-g"><h2>Assistant</h2>
       <button data-page="ai" data-permission="ai.view" title="AI review"><svg class="ico" aria-hidden="true"><use href="#i-ai"/></svg><span class="tx">AI review</span></button>
@@ -1122,6 +1131,12 @@ pre.code .mask{background:var(--fault-soft);color:var(--fault);border-radius:4px
         <div id="cloudBody"><div class="panel"><div class="panel-body"><div class="skel" style="width:40%"></div></div></div></div>
       </section>
 
+      <!-- ALERTS -->
+      <section id="page-alerts" class="page">
+        <div class="page-head"><div><h1>Alerts</h1><p>Get a Telegram message when a backup fails, a configuration changes or a device has a problem.</p></div></div>
+        <div id="alBody"><div class="panel"><div class="panel-body"><div class="skel"></div></div></div></div>
+      </section>
+
       <!-- USERS -->
       <section id="page-users" class="page">
         <div class="page-head"><div><h1>Users</h1><p>Who can sign in, and what each role is allowed to do.</p></div>
@@ -1178,11 +1193,13 @@ pre.code .mask{background:var(--fault-soft);color:var(--fault);border-radius:4px
       <!-- INVENTORY -->
       <section id="page-inventory" class="page">
         <div class="page-head">
-          <div><h1>Inventory</h1><p id="invSub">Model, software version and serial number of every device, and where a MAC or IP address is connected.</p></div>
-          <div class="toolbar"><div class="seg" id="invTabs"><button class="on" data-v="hw" onclick="invTab('hw')">Hardware &amp; software</button><button data-v="find" onclick="invTab('find')">Find MAC / IP</button></div></div>
+          <div><h1 id="invTitle">Inventory</h1><p id="invSub"></p></div>
+          
         </div>
         <div id="invHw"></div>
         <div id="invFind" class="hidden"></div>
+        <div id="invSaved" class="hidden"></div>
+        <div id="invVuln" class="hidden"></div>
       </section>
 
       <!-- AI REVIEW -->
@@ -1401,6 +1418,8 @@ pre.code .mask{background:var(--fault-soft);color:var(--fault);border-radius:4px
     <div class="form-actions"><button class="btn" onclick="closeModal('provModal')">Cancel</button><button class="btn btn-primary" onclick="saveProvider()">Save</button></div>
   </div></div></div>
 
+<div id="infoModal" class="modal hidden"><div class="modal-box" style="width:min(720px,100%)">
+  <div class="modal-head"><h3 id="infoTitle"></h3><button class="close" onclick="closeModal('infoModal')" aria-label="Close">×</button></div><div class="modal-body" id="infoBody"></div></div></div>
 <div id="tsModal" class="modal hidden"><div class="modal-box" style="width:min(520px,100%)">
   <div class="modal-head"><h3 id="tsTitle">Two-step sign-in</h3></div><div class="modal-body" id="tsBody"></div></div></div>
 
@@ -1598,18 +1617,18 @@ $('loginForm').onsubmit = e => { e.preventDefault(); login(); };
 
 // ───────────── navigation ─────────────
 const TITLES = { dashboard:'Overview', devices:'Devices', backups:'Backups', diff:'Config changes', search:'Config search', files:'File browser',
-  schedules:'Schedules', health:'Device health', cloud:'Cloud backup', ai:'AI review', profile:'My profile', users:'Users', audit:'Audit log', security:'Security', updates:'Updates', roadmap:'Roadmap', vlans:'VLANs', inventory:'Inventory', apikeys:'API keys' };
+  schedules:'Schedules', health:'Device health', cloud:'Cloud backup', ai:'AI review', profile:'My profile', users:'Users', audit:'Audit log', security:'Security', updates:'Updates', roadmap:'Roadmap', vlans:'VLANs', inventory:'Inventory', apikeys:'API keys', alerts:'Alerts' };
 const PAGE_PERM = { devices:'devices.view', backups:'backups.view', search:'backups.view', diff:'backups.diff', files:'files.view',
-  schedules:'schedules.view', health:'health.view', cloud:'cloud.view', ai:'ai.view', users:'users.view', audit:'audit.view', security:'security.view', updates:'system.view', vlans:'vlan.view', inventory:'devices.view', apikeys:'api.manage' };
+  schedules:'schedules.view', health:'health.view', cloud:'cloud.view', ai:'ai.view', users:'users.view', audit:'audit.view', security:'security.view', updates:'system.view', vlans:'vlan.view', inventory:'devices.view', apikeys:'api.manage', alerts:'alerts.manage' };
 document.querySelectorAll('#nav button[data-page], #userMenu button[data-page]').forEach(b => b.onclick = () => { $('userMenu').classList.add('hidden'); openNav(b); });
 function openNav(b) {
-  if (b.dataset.page === 'inventory') S.inv.tab = b.dataset.tab === 'find' ? 'find' : 'hw';
+  if (b.dataset.page === 'inventory') S.inv.tab = b.dataset.tab || 'hw';
   showPage(b.dataset.page);
 }
 function markNav() {
-  const find = S.page === 'inventory' && S.inv.tab === 'find';
+  const tab = S.page === 'inventory' ? S.inv.tab : undefined;
   document.querySelectorAll('#nav button').forEach(x => {
-    const on = x.dataset.page === S.page && (x.dataset.tab === 'find') === find;
+    const on = x.dataset.page === S.page && (tab === undefined || (x.dataset.tab || 'hw') === tab);
     x.classList.toggle('active', on); on ? x.setAttribute('aria-current', 'page') : x.removeAttribute('aria-current');
   });
 }
@@ -1651,6 +1670,7 @@ function refreshCurrent(fromNav) {
   if (n === 'health') { loadHealth(); loadServer(); }
   if (n === 'inventory') invTab(S.inv.tab);
   if (n === 'apikeys') loadApiKeys();
+  if (n === 'alerts') loadAlerts();
   if (n === 'users') loadUsers();
   if (n === 'audit') loadAudit();
   if (n === 'security') loadSecurity();
@@ -1668,9 +1688,11 @@ async function bootData() {
     can('cloud.view') ? apiJSON('/api/cloud/onedrive/status').then(c => S.onedrive = c).catch(() => {}) : null,
     can('ai.view') ? apiJSON('/api/ai/status').then(a => S.ai = a).catch(() => {}) : null,
     can('health.view') ? apiJSON('/api/health/status').then(h => { S.health = h; healthBadge(); }).catch(() => {}) : null]);
+  const hk = (S.devices || []).filter(d => d.host_key === 'changed');
+  if (hk.length) toast(`SSH key changed on ${hk.slice(0, 3).map(d => d.hostname).join(', ')}${hk.length > 3 ? ' and more' : ''}. See Devices.`, 'err');
   updateChatFab();
   fillDeviceSelects();
-  loadVersion();
+  loadVersion(); savedBadge();
   apiJSON('/api/ui/appearance').then(a => { S.appearance = a; applyLook(a.look); }).catch(() => {});
   if (can('system.view')) apiJSON('/api/inventory/server').then(v => {      // tell admins early when the NCM disk fills up
     S.server = v; const bad = v.issues.find(i => /^Disk/.test(i.msg)) || v.issues.find(i => i.level === 'critical' && /^Memory/.test(i.msg));
@@ -1857,14 +1879,184 @@ async function revokeApiKey(id, name) {
 const fmtBytes = b => b == null ? '—' : b < 1024 ? b + ' B' : b < 1048576 ? (b / 1024).toFixed(0) + ' KB' : b < 1073741824 ? (b / 1048576).toFixed(b < 10485760 ? 1 : 0) + ' MB' : (b / 1073741824).toFixed(b < 10737418240 ? 1 : 0) + ' GB';
 const fmtDur = s => { if (s == null) return '—'; const d = Math.floor(s / 86400), h = Math.floor(s % 86400 / 3600), m = Math.floor(s % 3600 / 60); return d ? `${d}d ${h}h` : h ? `${h}h ${m}m` : `${m}m`; };
 S.inv = { tab: 'hw', q: '', older: false };
+const INV_TABS = {
+  hw: ['invHw', 'Inventory', 'Model, software version and serial number of every device.'],
+  find: ['invFind', 'Find MAC / IP', 'The switch and port where a MAC or IP address is connected.'],
+  saved: ['invSaved', 'Unsaved changes', 'Devices whose running configuration is not saved: a restart would lose those lines. Also who edited each device last.'],
+  vuln: ['invVuln', 'Vulnerabilities', 'Known vulnerabilities of the software on your devices, and what is out of support.'] };
 function invTab(t) {
+  if (!INV_TABS[t] || (t === 'saved' && !can('backups.view'))) t = 'hw';
   S.inv.tab = t; markNav();
-  document.querySelectorAll('#invTabs button').forEach(b => b.classList.toggle('on', b.dataset.v === t));
-  $('invHw').classList.toggle('hidden', t !== 'hw'); $('invFind').classList.toggle('hidden', t !== 'find');
-  if (t === 'find') { loadFind(); setTimeout(() => $('fdQ')?.focus(), 50); } else loadInventory();
+  for (const [k, v] of Object.entries(INV_TABS)) $(v[0]).classList.toggle('hidden', k !== t);
+  $('invTitle').textContent = INV_TABS[t][1]; $('invSub').textContent = INV_TABS[t][2]; document.title = INV_TABS[t][1] + ' - NCM';
+  if (t === 'find') { loadFind(); setTimeout(() => $('fdQ')?.focus(), 50); }
+  else if (t === 'saved') loadSaved(); else if (t === 'vuln') loadVuln(); else loadInventory();
 }
+
+// ── SSH host keys ──
+async function openHostKey(id) {
+  try {
+    const d = await apiJSON(`/api/devices/${id}/host-key`), adm = can('devices.credentials');
+    const row = k => `<div class="cve"><div class="h"><b>${esc(k.type)}</b><span class="muted" style="margin-left:auto;font-size:.8rem">${k.seen_at ? 'seen ' + esc(ago(k.seen_at)) : 'trusted ' + esc(ago(k.added_at)) + (k.by ? ' by ' + esc(k.by) : ', first login')}</span></div><div class="mono-sm" style="overflow-wrap:anywhere;margin-top:6px">${esc(k.fingerprint)}</div></div>`;
+    S.hostKey = { id, fp: d.new?.fingerprint };
+    infoModal(d.hostname + ': SSH key', d.protocol === 'telnet' ? '<p>This device uses Telnet, which has no keys: NCM cannot check who answers.</p>' : `
+      ${d.new ? `<p style="margin:0 0 10px"><b>The device now shows another key.</b> NCM stopped before sending the password. This is normal after the device was replaced, reset or upgraded. If none of that happened, another machine may be answering on this address: find out first.</p>
+        <h4 style="margin:14px 0 0">New key</h4>${row(d.new)}` : ''}
+      <h4 style="margin:14px 0 0">Trusted ${d.trusted.length === 1 ? 'key' : 'keys'}</h4>${d.trusted.map(row).join('') || '<p class="muted">None yet. NCM remembers the key at the next login.</p>'}
+      ${adm ? `<div class="form-actions" style="flex-wrap:wrap">${d.new ? `<button class="btn" onclick="hostKeyDo('add')" title="For two devices behind one management address">Trust both keys</button><button class="btn btn-primary" onclick="hostKeyDo('replace')">Accept the new key</button>`
+        : d.trusted.length ? `<button class="btn" onclick="hostKeyDo('forget')">Forget the key</button>` : ''}</div>` : d.new ? '<p class="muted">An Admin can accept the new key.</p>' : ''}`);
+  } catch (e) { toast(e.message, 'err'); }
+}
+async function hostKeyDo(action) {
+  try {
+    await apiJSON(`/api/devices/${S.hostKey.id}/host-key`, { method:'POST', body: JSON.stringify({ action, fingerprint: S.hostKey.fp }) });
+    closeModal('infoModal'); toast(action === 'forget' ? 'NCM learns the key again at the next login' : 'New key accepted'); loadDevices();
+  } catch (e) { toast(e.message, 'err'); }
+}
+
+// ── Telegram alerts ──
+async function loadAlerts() {
+  try { S.alerts = await apiJSON('/api/alerts'); renderAlerts(); } catch (e) { $('alBody').innerHTML = `<p class="msg error">${esc(e.message)}</p>`; }
+}
+function renderAlerts() {
+  const d = S.alerts, ready = d.has_token && d.chats.length;
+  $('alBody').innerHTML = `
+    <div class="panel"><div class="panel-head"><div><h3>Telegram</h3><p class="muted">${d.last ? `Last message ${esc(ago(d.last.at))}${d.last.error ? `: <span style="color:var(--fault)">${esc(d.last.error)}</span>` : ', delivered'}` : 'No alert sent yet'}</p></div>
+      <span class="pill ${d.enabled ? 'ok' : 'plain'}">${d.enabled ? 'On' : 'Off'}</span></div><div class="panel-body">
+      <ol style="margin:0 0 16px;padding-left:20px;line-height:1.7"><li>In Telegram, open <b>@BotFather</b>, send <span class="mono-sm">/newbot</span> and copy the token it gives you.</li><li>Send any message to your new bot. For a group: add the bot to the group and write <span class="mono-sm">/start</span> there.</li><li>Paste the token here and press <b>Find chats</b>.</li></ol>
+      <label class="f">Bot token<input class="input mono" id="al_token" type="password" autocomplete="off" placeholder="${d.has_token ? 'Saved. Leave blank to keep' : '123456789:AA…'}"></label>
+      <label class="f" style="margin-top:12px">Chat IDs <span class="muted" style="font-weight:400">(comma-separated)</span><span style="display:flex;gap:8px"><input class="input mono" id="al_chats" style="flex:1;min-width:0" value="${esc(d.chats.join(', '))}" placeholder="-1001234567890"><button class="btn" onclick="findChats(this)">Find chats</button></span></label>
+      <div id="al_found" style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px"></div>
+      <div style="margin-top:16px;display:grid;gap:8px"><b style="font-size:.88rem">Send a message when</b>${d.events.map(e => `<label class="check" style="margin:0"><input type="checkbox" class="al-ev" value="${e.id}" ${e.on ? 'checked' : ''}>${esc(e.title)}</label>`).join('')}</div>
+      <div class="form-actions" style="flex-wrap:wrap">${d.enabled ? `<button class="btn btn-danger" onclick="saveAlerts({ enabled:false })">Turn off</button>` : ''}${ready ? `<button class="btn" onclick="testAlert(this)">Send a test</button>` : ''}<button class="btn btn-primary" onclick="saveAlerts()">${d.enabled ? 'Save' : 'Save and turn on'}</button></div></div></div>
+    <p class="muted" style="font-size:.84rem">Events within ${d.collect_seconds} seconds come as one message. A problem is reported once, and once more when it is solved. NCM notices problems when it backs up or checks a device, so this does not replace live monitoring. Messages go through Telegram's servers and hold hostnames, sites and short reasons, never configuration text or passwords.</p>`;
+}
+async function saveAlerts(only) {
+  const body = only || { chats: $('al_chats').value.split(/[,\s]+/).filter(Boolean), events: [...document.querySelectorAll('.al-ev:checked')].map(x => x.value) };
+  if (!only && $('al_token').value.trim()) body.token = $('al_token').value.trim();
+  try {
+    await apiJSON('/api/alerts', { method:'PUT', body: JSON.stringify(body) });
+    if (!only) await apiJSON('/api/alerts', { method:'PUT', body: JSON.stringify({ enabled:true }) });
+    toast(only ? 'Alerts are off' : 'Alerts are on'); loadAlerts();
+  } catch (e) { toast(e.message, 'err'); }
+}
+async function findChats(btn) {
+  await busy(btn, async () => {
+    try {
+      const d = await apiJSON('/api/alerts/chats', { method:'POST', body: JSON.stringify({ token: $('al_token').value.trim() || null }) });
+      $('al_found').innerHTML = d.chats.map(c => `<button class="chip" onclick="addChat('${jsq(c.id)}')">+ ${esc(c.name)}</button>`).join('') || '<span class="muted">No chat found. Send a message to the bot in Telegram, then press Find chats again.</span>';
+    } catch (e) { toast(e.message, 'err'); }
+  });
+}
+function addChat(id) {
+  const v = $('al_chats').value.split(/[,\s]+/).filter(Boolean); if (!v.includes(id)) v.push(id); $('al_chats').value = v.join(', ');
+}
+async function testAlert(btn) {
+  await busy(btn, async () => { try { await apiJSON('/api/alerts/test', { method:'POST' }); toast('Test sent. Look in Telegram.'); } catch (e) { toast(e.message, 'err'); } });
+}
+
+// ── unsaved changes ──
+async function savedBadge() {
+  if (!can('backups.view')) return;
+  try { S.saved = await apiJSON('/api/inventory/config-state'); const n = S.saved.counts.unsaved; $('navUnsaved').textContent = n; $('navUnsaved').classList.toggle('hidden', !n); } catch (_) {}
+}
+async function loadSaved() {
+  if (!S.saved) $('invSaved').innerHTML = '<div class="panel"><div class="panel-body"><div class="skel"></div></div></div>';
+  await savedBadge();
+  if (S.saved) renderSaved(); else $('invSaved').innerHTML = '<p class="msg error">Could not load the devices.</p>';
+}
+function renderSaved() {
+  const d = S.saved, c = d.counts;
+  const st = r => r.unsaved === true ? `<span class="pill bad">${r.never_saved ? 'Never saved' : 'Not saved'}</span>${r.lines ? ` <button class="lnk" onclick="showUnsaved(${r.device_id})">${r.lines} line${r.lines === 1 ? '' : 's'}</button>` : ''}`
+    : r.unsaved === false ? '<span class="pill ok">Saved</span>' : `<span class="pill plain" title="${r.supported ? 'The device did not answer, or it has not been backed up since 2.10' : 'NCM cannot read this on this vendor'}">${r.supported ? 'Not read yet' : 'Not available'}</span>`;
+  const card = (l, v, t, bad) => `<div class="srv-c"><div class="l"><span>${l}</span></div><div class="v" ${bad ? 'style="color:var(--fault)"' : ''}>${v}</div><div class="d">${t}</div></div>`;
+  $('invSaved').innerHTML = `
+    <div class="srv" style="grid-template-columns:repeat(auto-fit,minmax(150px,1fr))">
+      ${card('Not saved', c.unsaved, c.unsaved ? 'a restart loses these changes' : 'nothing would be lost', c.unsaved)}
+      ${card('Saved', c.saved, 'at the last backup')}${card('Not known', c.unknown, 'not read yet, or not available')}</div>
+    <div class="panel"><div class="panel-head"><div><h3>Devices</h3><p class="muted">${d.enabled ? 'Read with every backup.' : 'NCM does not read this now.'}${can('health.manage') ? ` <button class="lnk" onclick="toggleSaved()">${d.enabled ? 'Stop reading it' : 'Read it with every backup'}</button>` : ''}</p></div></div>
+      <div class="table-wrap">${d.devices.length ? `<table class="t"><thead><tr><th>Device</th><th>Site</th><th>Configuration</th><th>Last edited by</th><th>Edited, device time</th><th>Read</th></tr></thead><tbody>
+      ${d.devices.map(r => `<tr><td><div class="dev">${vendorBadge(r)}<div><b>${esc(r.hostname)}</b><div class="sub">${esc(r.ip)}</div></div></div></td><td>${esc(r.site || '')}</td><td>${st(r)}</td>
+        <td>${r.by ? `<b>${esc(r.by)}</b>` : '<span class="muted">—</span>'}</td><td class="mono-sm">${esc(r.at || '—')}</td><td class="muted" style="font-size:.82rem">${r.read_at ? esc(ago(r.read_at)) : 'never'}</td></tr>`).join('')}</tbody></table>` : '<div class="panel-body"><div class="lx-empty">No devices yet.</div></div>'}</div></div>
+    <p class="muted" style="font-size:.84rem">"Last edited by" is what the device reports about its last edit. Earlier edits may be by others. Changes pushed by NCM show the login NCM uses.</p>`;
+}
+function infoModal(title, html) { $('infoTitle').textContent = title; $('infoBody').innerHTML = html; openModal('infoModal'); }
+function showUnsaved(id) {
+  const r = S.saved.devices.find(x => x.device_id === id); if (!r) return;
+  infoModal(r.hostname + ': not saved', `<p class="muted" style="margin:0 0 12px">Lines with + are running now and would be lost at a restart. Lines with − are only in the saved configuration. Passwords and keys are hidden.</p>
+    <div class="cs-diff">${r.diff.map(l => `<div class="${l[0] === '+' ? 'a' : l[0] === '-' ? 'd' : ''}">${esc(l)}</div>`).join('')}</div>${r.lines > r.diff.filter(l => l[0] !== ' ').length ? `<p class="muted">Not all ${r.lines} lines are shown.</p>` : ''}
+    <p style="margin:12px 0 0">NCM does not save it for you: check the lines first, then save on the device.</p>`);
+}
+async function toggleSaved() {
+  try { await apiJSON('/api/inventory/config-state/settings', { method:'PUT', body: JSON.stringify({ enabled: !S.saved.enabled }) }); loadSaved(); } catch (e) { toast(e.message, 'err'); }
+}
+
+// ── vulnerabilities ──
+async function loadVuln() {
+  if (!S.vuln) $('invVuln').innerHTML = '<div class="panel"><div class="panel-body"><div class="skel"></div></div></div>';
+  try { S.vuln = await apiJSON('/api/inventory/vulns'); renderVuln(); } catch (e) { $('invVuln').innerHTML = `<p class="msg error">${esc(e.message)}</p>`; }
+}
+const SUP_PILL = s => !s || !s.state ? '<span class="muted">—</span>' : s.state === 'ended' ? `<span class="pill bad">Ended${s.until ? ' ' + esc(s.until) : ''}</span>` : `<span class="pill ${s.state === 'soon' ? 'warn' : 'ok'}">Until ${esc(s.until)}</span>`;
+function vulnCell(g) {
+  if (g.status !== 'checked') return `<span class="muted">${{ no_version:'Version not read yet: run a health check', not_covered:'Not covered: check the vendor site', not_checked:'Not checked yet', unknown_version:'NVD does not list this version: check the vendor site' }[g.status]}</span>`;
+  if (!g.total) return '<span class="pill ok">None known to NVD</span>';
+  const c = g.counts;
+  return `<button class="lnk" style="text-align:left" onclick="showCves('${g.key}')">${g.exploited ? `<span class="pill bad">${g.exploited} used in attacks</span> ` : ''}${c.CRITICAL ? `<span class="pill bad">${c.CRITICAL} critical</span> ` : ''}${c.HIGH ? `<span class="pill warn">${c.HIGH} high</span> ` : ''}<span>${g.total} in all</span></button>`;
+}
+const devList = d => `${esc(d.slice(0, 3).join(', '))}${d.length > 3 ? ` <span class="muted" title="${esc(d.join(', '))}">+${d.length - 3}</span>` : ''}`;
+function renderVuln() {
+  const d = S.vuln, c = d.counts, run = d.run || {}, mng = can('health.manage');
+  const card = (l, v, t, bad) => `<div class="srv-c"><div class="l"><span>${l}</span></div><div class="v" ${v && bad ? `style="color:var(--${bad})"` : ''}>${v}</div><div class="d">${t}</div></div>`;
+  $('invVuln').innerHTML = `
+    ${d.enabled ? '' : `<div class="panel"><div class="panel-body"><b>The online check is off.</b><p class="muted" style="margin:6px 0 12px">When it is on, NCM asks the US National Vulnerability Database (NVD) and endoflife.date about your software versions, once a week. Only the product and version are sent, for example "ios_xe 17.9.4a". No hostname, IP or serial number leaves the server.</p>
+      ${mng ? `<button class="btn btn-primary" onclick="vulnSet({ enabled:true }, true)">Turn on and check now</button>` : '<span class="muted">An Admin can turn it on.</span>'}</div></div>`}
+    <div class="srv" style="grid-template-columns:repeat(auto-fit,minmax(150px,1fr))">
+      ${card('Used in attacks', c.exploited, 'devices with a flaw on the CISA list', 'fault')}${card('Critical', c.critical, 'devices with a critical flaw', 'fault')}
+      ${card('Support ended', c.support_ended, 'devices, software or hardware', 'act')}${card('Not covered', c.not_covered, 'devices to check on the vendor site')}</div>
+    <div class="panel"><div class="panel-head"><div><h3>Software</h3><p class="muted">${run.running ? `<b>Checking: ${run.done || 0} / ${run.total}</b>` : d.last_run ? 'Checked ' + esc(ago(d.last_run)) : 'Not checked yet'}${run.error ? ` · <span style="color:var(--fault)">${esc(run.error)}</span>` : ''}</p></div>
+      ${d.enabled ? `<div style="display:flex;gap:8px;flex-wrap:wrap">${mng ? `<button class="btn btn-sm" onclick="vulnOptions()">Settings</button>` : ''}${can('health.run') ? `<button class="btn btn-sm btn-primary" ${run.running ? 'disabled' : ''} onclick="vulnRefresh()">Check now</button>` : ''}</div>` : ''}</div>
+      <div class="table-wrap">${d.software.length ? `<table class="t"><thead><tr><th>Software</th><th>Devices</th><th>Known vulnerabilities</th><th>Software support</th></tr></thead><tbody>
+        ${d.software.map(g => `<tr><td><div class="dev">${vendorBadge(g)}<div><b class="mono-sm">${esc(g.version || 'unknown')}</b><div class="sub">${esc(VENDOR_NAMES[g.vendor] || g.vendor)}</div></div></div></td><td><b>${g.devices.length}</b> <span class="sub">${devList(g.devices)}</span></td><td>${vulnCell(g)}</td><td>${SUP_PILL(g.support)}</td></tr>`).join('')}</tbody></table>` : '<div class="panel-body"><div class="lx-empty">No devices yet.</div></div>'}</div></div>
+    <div class="panel"><div class="panel-head"><div><h3>Hardware support</h3><p class="muted">No free source has these dates for every vendor. Enter the date from the vendor's end-of-support notice and NCM will warn a year ahead.</p></div></div>
+      <div class="table-wrap">${d.hardware.length ? `<table class="t"><thead><tr><th>Model</th><th>Devices</th><th>Supported until</th><th></th></tr></thead><tbody>
+        ${d.hardware.map((h, i) => `<tr><td><div class="dev">${vendorBadge(h)}<div><b>${esc(h.model)}</b><div class="sub">${esc(h.note || VENDOR_NAMES[h.vendor] || h.vendor)}</div></div></div></td><td><b>${h.devices.length}</b> <span class="sub">${devList(h.devices)}</span></td><td>${SUP_PILL(h)}</td><td>${mng ? `<button class="btn btn-sm" onclick="editSupport(${i})">${h.until ? 'Change' : 'Add date'}</button>` : ''}</td></tr>`).join('')}</tbody></table>` : '<div class="panel-body"><div class="lx-empty">No models read yet.</div></div>'}</div></div>
+    <p class="muted" style="font-size:.84rem">A listed flaw means NVD says this version is affected. Your device may not use the feature concerned, and a version with none listed can still have problems: the vendor's advisory decides. This product uses the NVD API but is not endorsed or certified by the NVD.</p>`;
+  clearTimeout(S.vulnTimer);
+  if (run.running) S.vulnTimer = setTimeout(() => { if (S.page === 'inventory' && S.inv.tab === 'vuln') loadVuln(); }, 3000);
+}
+async function vulnSet(body, check) {
+  try { S.vuln = await apiJSON('/api/inventory/vulns/settings', { method:'PUT', body: JSON.stringify(body) }); renderVuln(); if (check) vulnRefresh(); } catch (e) { toast(e.message, 'err'); }
+}
+async function vulnRefresh() {
+  try { await apiJSON('/api/inventory/vulns/refresh', { method:'POST' }); } catch (e) { toast(e.message, 'err'); }
+  loadVuln();
+}
+function vulnOptions() {
+  infoModal('Vulnerability check', `<label class="f">NVD API key <span class="muted" style="font-weight:400">(optional; free from nvd.nist.gov, makes the check about 8 times faster)</span><input class="input mono" id="vk_key" type="password" autocomplete="off" placeholder="${S.vuln.has_key ? 'Saved. Leave blank to keep' : ''}"></label>
+    <div class="form-actions"><button class="btn btn-danger" onclick="closeModal('infoModal');vulnSet({ enabled:false })">Turn the check off</button>${S.vuln.has_key ? `<button class="btn" onclick="closeModal('infoModal');vulnSet({ api_key:'' })">Remove key</button>` : ''}
+    <button class="btn btn-primary" onclick="const v=$('vk_key').value.trim();closeModal('infoModal');if(v)vulnSet({ api_key:v })">Save</button></div>`);
+}
+function editSupport(i) {
+  const h = S.vuln.hardware[i]; S.vuln.edit = h;
+  infoModal(h.model + ': end of support', `<label class="f">Supported until<input class="input" id="ms_until" type="date" value="${esc(h.until || '')}"></label>
+    <label class="f" style="margin-top:12px">Note <span class="muted" style="font-weight:400">(for example the notice number)</span><input class="input" id="ms_note" maxlength="200" value="${esc(h.note || '')}"></label>
+    <div class="form-actions">${h.until ? `<button class="btn btn-danger" onclick="saveSupport(true)">Remove date</button>` : ''}<button class="btn btn-primary" onclick="saveSupport()">Save</button></div>`);
+}
+async function saveSupport(remove) {
+  const h = S.vuln.edit, until = remove ? null : $('ms_until').value;
+  if (!remove && !until) return toast('Choose a date', 'err');
+  try { S.vuln = await apiJSON('/api/inventory/vulns/models', { method:'PUT', body: JSON.stringify({ vendor:h.vendor, model:h.model, until, note:$('ms_note').value }) }); closeModal('infoModal'); renderVuln(); } catch (e) { toast(e.message, 'err'); }
+}
+async function showCves(key) {
+  try {
+    const d = await apiJSON('/api/inventory/vulns/' + key), g = S.vuln.software.find(x => x.key === key);
+    const cls = s => s === 'CRITICAL' ? 'bad' : s === 'HIGH' ? 'warn' : 'plain';
+    infoModal(`${VENDOR_NAMES[g.vendor] || g.vendor} ${g.version}: ${d.total} known`, `<p class="muted" style="margin:0">On ${esc(g.devices.join(', '))}. Flaws used in attacks come first, then the highest score.${d.total > d.cves.length ? ` The first ${d.cves.length} are shown.` : ''}</p>
+      <div style="max-height:60vh;overflow:auto;margin-top:8px">${d.cves.map(c => `<div class="cve"><div class="h"><a class="mono-sm" href="https://nvd.nist.gov/vuln/detail/${encodeURIComponent(c.id)}" target="_blank" rel="noopener"><b>${esc(c.id)}</b></a>${c.exploited ? '<span class="pill bad">used in attacks</span>' : ''}<span class="pill ${cls(c.severity)}">${esc(c.score ?? '—')} ${esc((c.severity || 'not scored').toLowerCase())}</span><span class="muted" style="margin-left:auto;font-size:.8rem">${esc(c.published)}</span></div><p>${esc(c.text)}</p></div>`).join('')}</div>`);
+  } catch (e) { toast(e.message, 'err'); }
+}
+
 async function loadInventory() {
-  if (S.inv.tab === 'find') return loadFind();
   if (!S.inv.data) $('invHw').innerHTML = '<div class="panel"><div class="panel-body"><div class="skel"></div></div></div>';
   try { S.inv.data = await apiJSON('/api/inventory'); renderInventory(); }
   catch (e) { $('invHw').innerHTML = `<p class="msg error">${esc(e.message)}</p>`; }
@@ -2173,7 +2365,7 @@ function renderDevices() {
   $('devices').innerHTML = `<table class="t"><thead><tr><th>Device</th><th>Vendor and model</th><th>Management</th><th>Site</th><th>Last backup</th><th>Status</th><th class="right">Actions</th></tr></thead><tbody>${list.map(d => {
     const p = ports[d.id];
     return `<tr>
-      <td><div class="dev">${vendorBadge(d)}<div><b>${esc(d.hostname)}</b><div class="sub">${TYPE_LABEL[deviceType(d)]}, ID ${d.id}</div></div></div></td>
+      <td><div class="dev">${vendorBadge(d)}<div><b>${esc(d.hostname)}</b><div class="sub">${TYPE_LABEL[deviceType(d)]}, ID ${d.id}</div>${d.host_key === 'changed' ? `<button class="pill bad" style="cursor:pointer;margin-top:4px" onclick="openHostKey(${d.id})" title="NCM does not log in until the new key is accepted">SSH key changed</button>` : ''}</div></div></td>
       <td>${esc(VENDOR_NAMES[d.vendor] || d.vendor)}<div class="sub">${esc(d.model || '—')}</div></td>
       <td><span class="mono">${esc(d.management_ip)}:${d.ssh_port}</span>${d.protocol === 'telnet' ? ' <span class="pill warn plain" title="Telnet is not encrypted">Telnet</span>' : ''}<div class="sub">${esc(d.username)}</div></td>
       <td>${esc(d.site || '—')}</td>
@@ -2261,7 +2453,7 @@ async function busy(btn, fn) {
 async function testDevice(id, btn) {
   await busy(btn, async () => {
     try { const d = await apiJSON(`/api/devices/${id}/test`, { method:'POST' });
-      toast(d.success ? `SSH works. Prompt: ${d.prompt}` : d.message, d.success ? 'ok' : 'err'); }
+      toast(d.success ? `SSH works. Prompt: ${d.prompt}` : d.message, d.success ? 'ok' : 'err'); if (d.host_key_changed) { await loadDevices(); openHostKey(id); } }
     catch (e) { toast(e.message, 'err'); }
   });
 }
@@ -2277,7 +2469,7 @@ async function backupDevice(id, btn) {
 }
 
 // ───────────── csv ─────────────
-const csvEscape = v => { const s = String(v ?? ''); return /[",\n\r]/.test(s) ? '"' + s.replace(/"/g,'""') + '"' : s; };
+const csvEscape = v => { let s = String(v ?? ''); if (/^\s*[=+\-@]|^[\t\r]/.test(s)) s = "'" + s; /* text, not a formula, in Excel */ return /[",\n\r]/.test(s) ? '"' + s.replace(/"/g,'""') + '"' : s; };
 function exportCSV() {
   const h = ['hostname','management_ip','vendor','model','username','ssh_port','site','enabled'];
   saveBlob('\ufeff' + [h.join(','), ...S.devices.map(d => h.map(k => csvEscape(d[k])).join(','))].join('\r\n'),
@@ -2520,7 +2712,7 @@ async function runConfigSearch() {
 function openSearchHit(id, host, line) { $('viewerFind').value = ''; viewBackup(id, host, line); }
 function exportConfigSearch() {
   const r = S.cs; if (!r?.results?.length) return toast('Nothing to export yet', 'err');
-  const q = v => `"${String(v ?? '').replace(/"/g, '""')}"`;
+  const q = v => { const t = String(v ?? ''); return `"${/^\s*[=+\-@]/.test(t) ? "'" : ''}${t.replace(/"/g, '""')}"`; };
   const rows = [['device', 'site', 'backup_id', 'line', 'section', 'text'].join(',')];
   r.results.forEach(d => d.hits.forEach(h => rows.push([d.hostname, d.site, d.backup_id, h.line, h.section, h.text].map(q).join(','))));
   saveBlob(rows.join('\n') + '\n', `config-search-${r.query.replace(/[^\w.-]+/g, '_').slice(0, 40)}.csv`, 'text/csv');
@@ -2552,7 +2744,7 @@ async function loadTimeline(autoCompare) {
     $('timeline').innerHTML = tl.length ? tl.map(t => `
       <button class="tl-item ${t.changed ? 'changed' : ''}" data-id="${t.id}" onclick="pickTimeline(${t.id})" ${t.previous_id ? '' : 'title="First backup, nothing to compare with"'}>
         <span class="node"></span>
-        <span><span class="when">${esc(fmt(t.created_at))}</span><span class="meta" style="display:block">#${t.id}, ${bytes(t.size_bytes)}${t.missing ? ', file missing' : ''}</span></span>
+        <span><span class="when">${esc(fmt(t.created_at))}</span><span class="meta" style="display:block">#${t.id}, ${bytes(t.size_bytes)}${t.missing ? ', file missing' : ''}</span>${t.by || t.unsaved ? `<span class="meta" style="display:block" title="Reported by the device${t.at ? ': ' + esc(t.at) : ''}">${t.by ? `last edit: <b>${esc(t.by)}</b>` : ''}${t.unsaved ? `${t.by ? ', ' : ''}<span style="color:var(--fault)">not saved</span>` : ''}</span>` : ''}</span>
         <span class="delta">${t.added == null ? '<span class="muted">first</span>' : t.changed ? `<span class="a">+${t.added}</span> <span class="d">−${t.removed}</span>` : '<span class="muted">no change</span>'}</span>
       </button>`).join('') : '<div class="empty">This device has no successful backups yet.</div>';
     if (autoCompare) { const c = tl.find(t => t.changed) || tl.find(t => t.previous_id); if (c) pickTimeline(c.id); }
@@ -3974,7 +4166,7 @@ function renderAI(r) {
     const sc = res.score ?? 0, col = sc >= 80 ? 'var(--link)' : sc >= 60 ? 'var(--act)' : 'var(--fault)', R = 40, C = 2 * Math.PI * R;
     head = `<div class="ai-head"><svg width="100" height="100" viewBox="0 0 100 100" style="flex:none"><circle cx="50" cy="50" r="${R}" fill="none" stroke="var(--line)" stroke-width="9"/>
         <circle cx="50" cy="50" r="${R}" fill="none" stroke="${col}" stroke-width="9" stroke-linecap="round" stroke-dasharray="${(C * sc / 100).toFixed(1)} ${C.toFixed(1)}" transform="rotate(-90 50 50)"/>
-        <text x="50" y="50" text-anchor="middle" font-size="24" font-weight="700" fill="var(--text)" font-family="var(--sans)">${res.score ?? '—'}</text><text x="50" y="66" text-anchor="middle" font-size="10" fill="var(--muted)" font-family="var(--sans)">of 100</text></svg>
+        <text x="50" y="50" text-anchor="middle" font-size="24" font-weight="700" fill="var(--text)" font-family="var(--sans)">${esc(res.score ?? '—')}</text><text x="50" y="66" text-anchor="middle" font-size="10" fill="var(--muted)" font-family="var(--sans)">of 100</text></svg>
       <div style="flex:1;min-width:260px"><h2>Configuration of backup #${r.backup_b}</h2><p>${esc(res.summary || '')}</p></div></div>`;
   }
   const notes = [res.truncated ? 'The configuration was too long and was shortened before sending, so some parts were not checked.' : '',

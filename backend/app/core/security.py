@@ -1,6 +1,7 @@
 # Copyright (c) 2026 Justin Thomas. Licensed under the MIT License (see LICENSE).
 # Network Config Manager™ and NCM™ are trademarks of Justin Thomas.
 
+import ipaddress
 import re
 import threading
 import time
@@ -85,22 +86,43 @@ def password_problem(password: str, username: str | None = None) -> str | None:
 
 # ───────────────────────── login throttling ─────────────────────────
 
+def _net(ip: str | None) -> str | None:
+    """The address to count: an IPv6 user owns a whole /64, so that is one source."""
+    try:
+        a = ipaddress.ip_address(ip or "")
+    except ValueError:
+        return ip or None
+    a = getattr(a, "ipv4_mapped", None) or a
+    return str(ipaddress.ip_network(f"{a}/64", strict=False)) if a.version == 6 else str(a)
+
+
 class LoginLimiter:
     """In-memory failed sign-in counter per username and per source address.
 
     A username is locked after LOGIN_MAX_ATTEMPTS failures within the lockout
     window, whether or not it exists (so the lock does not reveal valid names).
     One source address is locked after 4x that many failures across usernames.
+
+    An attempt is counted before the password is checked and taken back when it was
+    right, so many attempts at the same moment get no extra guesses.
+
+    A stranger could keep an admin locked out by failing on purpose. An address the
+    user signed in from before ('known') is therefore counted on its own.
     """
 
     SWEEP_AT = 1000
 
     def __init__(self):
         self._fails: dict[str, deque] = {}
+        self._told: dict[str, float] = {}
         self._lock = threading.Lock()
 
     def _window(self) -> float:
         return max(1, settings.login_lockout_minutes) * 60
+
+    def _keys(self, username: str, ip: str | None) -> tuple[str, str, str]:
+        name, net = username.lower(), _net(ip)
+        return f"u:{name}", f"a:{net}:{name}", f"ip:{net}"
 
     def _recent(self, key: str, now: float) -> deque:
         """Failures for key inside the window (read only: unknown keys are not stored)."""
@@ -117,39 +139,85 @@ class LoginLimiter:
         """Forget keys with no recent failure, so random usernames cannot grow memory forever."""
         for key in [k for k, q in self._fails.items() if not q or now - q[-1] > self._window()]:
             del self._fails[key]
+        self._told = {k: t for k, t in self._told.items() if now - t < 60}
 
-    def locked_for(self, username: str, ip: str | None) -> int:
-        """Seconds until sign-in is allowed again (0 = allowed)."""
-        now = time.monotonic()
+    def _wait(self, username: str, ip: str | None, known: bool, now: float) -> int:
         limit = max(1, settings.login_max_attempts)
+        user, both, src = self._keys(username, ip)
+        waits = []
+        for key, lim in ((both if known else user, limit), (src, limit * 4)):
+            if key == "ip:None":
+                continue
+            q = self._recent(key, now)
+            if len(q) >= lim:
+                waits.append(int(self._window() - (now - q[-lim])) + 1)
+        return max(waits) if waits else 0
+
+    def _add(self, username: str, ip: str | None, now: float):
+        if len(self._fails) > self.SWEEP_AT:
+            self._sweep(now)
+        for key in self._keys(username, ip):
+            self._recent(key, now)
+            self._fails.setdefault(key, deque()).append(now)
+
+    def locked_for(self, username: str, ip: str | None, known: bool = False) -> int:
+        """Seconds until sign-in is allowed again (0 = allowed)."""
         with self._lock:
-            waits = []
-            for key, lim in ((f"u:{username.lower()}", limit), (f"ip:{ip}", limit * 4)):
-                if key.endswith(":None"):
-                    continue
-                q = self._recent(key, now)
-                if len(q) >= lim:
-                    waits.append(int(self._window() - (now - q[-lim])) + 1)
-            return max(waits) if waits else 0
+            return self._wait(username, ip, known, time.monotonic())
+
+    def attempt(self, username: str, ip: str | None, known: bool = False) -> int:
+        """Count an attempt that is about to be checked. Returns the seconds to wait when it is not allowed.
+        Call undo() or success() when it was right."""
+        now = time.monotonic()
+        with self._lock:
+            wait = self._wait(username, ip, known, now)
+            if not wait:
+                self._add(username, ip, now)
+            return wait
+
+    def undo(self, username: str, ip: str | None):
+        with self._lock:
+            for key in self._keys(username, ip):
+                q = self._fails.get(key)
+                if q:
+                    q.pop()
+                    if not q:
+                        del self._fails[key]
+
+    def just_locked(self, username: str) -> bool:
+        """True right after the failure that locked this username."""
+        with self._lock:
+            return len(self._recent(f"u:{username.lower()}", time.monotonic())) == max(1, settings.login_max_attempts)
 
     def failed(self, username: str, ip: str | None) -> bool:
         """Record a failure. Returns True if this failure caused a lock."""
-        now = time.monotonic()
         with self._lock:
-            if len(self._fails) > self.SWEEP_AT:
-                self._sweep(now)
-            for key in (f"u:{username.lower()}", f"ip:{ip}"):
-                self._recent(key, now)
-                self._fails.setdefault(key, deque()).append(now)
-            return len(self._fails[f"u:{username.lower()}"]) == max(1, settings.login_max_attempts)
+            self._add(username, ip, time.monotonic())
+        return self.just_locked(username)
 
-    def success(self, username: str):
+    def success(self, username: str, ip: str | None = None):
+        """Forget the failures of this username (and take back the attempt of this address)."""
         with self._lock:
-            self._fails.pop(f"u:{username.lower()}", None)
+            name = username.lower()
+            for key in [k for k in self._fails if k == f"u:{name}" or (k.startswith("a:") and k.endswith(f":{name}"))]:
+                del self._fails[key]
+            q = self._fails.get(f"ip:{_net(ip)}") if ip else None
+            if q:
+                q.pop()
+
+    def tell(self, ip: str | None) -> bool:
+        """True once a minute per address: blocked attempts must not fill the audit log."""
+        now, net = time.monotonic(), str(_net(ip))
+        with self._lock:
+            if now - self._told.get(net, -1e9) < 60:
+                return False
+            self._told[net] = now
+            return True
 
     def clear(self):
         with self._lock:
             self._fails.clear()
+            self._told.clear()
 
 
 login_limiter = LoginLimiter()

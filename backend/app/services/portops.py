@@ -362,10 +362,9 @@ _CONFIRM = re.compile(r"\[Y/N\]|continue\?|\(y/n\)", re.I)
 
 def _push(device, steps) -> tuple[str, str | None]:
     """Push the steps in one SSH session; stop at the first rejected command. Save only when all worked."""
-    from netmiko import ConnectHandler
-    from app.services.network import netmiko_params
+    from app.services.network import connect
     from app.services.vlanops import _ERR
-    conn = ConnectHandler(**netmiko_params(device))
+    conn = connect(device)
     out, err = "", None
     try:
         if device.vendor in ("cisco", "cisco_nxos", "arista", "ruijie", "hp_procurve", "dell_os10"):
